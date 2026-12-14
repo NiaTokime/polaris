@@ -1,0 +1,40 @@
+# Run locally, verify and leave cleanly
+
+No privileged installation. Use an isolated, single-user machine with Python 3.11+, a modern browser and a fresh release directory. From the download directory, verify the archive using the separately supplied SHA-256 receipt (GNU coreutils: `sha256sum -c SOURCE.zip.sha256`; use the supplied receipt filename). Then extract into a **new** directory. Keep a pristine copy. The candidate runs from source; no browser extension, installer, schedule or cloud service is needed.
+
+## Use
+
+- For an offline visual review, use the supplied HTML. Rebuild only from pristine synthetic defaults: `python3 -B deployment/export_offline.py Polaris-ORIGIN-Demo.html`. It is not a live viewer. At the bottom, choose a fixture such as **6 · lifecycle** or **Stale / missing**.
+- For the local HTTP demo: `python3 -B runtime/serve.py`. Type `http://127.0.0.1:8731/` directly into the address bar. Try `/?count=20&theme=light`, `/?count=6&theme=dark`, `/?count=5&case=edge` or `/?count=0`. Switch themes with the header control. Synthetic fixtures are examples, not a continuing feed.
+- For compatible Live data: verify existing Komari 1.6.2 guest reads on trusted IPv4 loopback. Use `python3 -B runtime/serve.py --komari-port 25774` (substitute the actual separate port). Enter a **new local viewer password**, then log in as `polaris` in a clean browser profile. Do not supply a Komari credential. No administrative access is needed. If guest reads are not already permitted, stop here. See [security](SECURITY.md).
+- Optional `--port 8732` changes only the viewer port; both ports must be different, 1024–65535. Use the displayed address, not localhost. A password can be supplied with `POLARIS_PASSWORD` for isolated automated tests, not as a permanent secret or in command history. Never put it into the web directory.
+- Live shows a limited projection. It checks while the page is visible; expect cache and polling delay. Samples older than 35 seconds cannot supply current measurements. Missing data, ambiguous cumulative zero, absent history and unavailable fields are not estimates. Do not interpret historical percentages using today's capacity. Live failure must not switch to Demo. A lifecycle demonstration does not imply upstream scheduling support.
+
+## Configuration
+
+Edit only a local working copy of `web/config.json` and reload. Everything in that file may be visible to the viewer. A minimal Demo example:
+
+```json
+{"name":"Night Garden","nodes":{"star-1":{"name":"Vega","region":"Stockholm","flag":"SE","order":1}}}
+```
+
+Server arguments select mode. Demo keys are `star-1` … `star-50`; Live keys are `node-` followed by the 16 lowercase hex characters already returned by the local projection. Use anonymous labels. Region and flag should be deliberate display choices. Neither a name, a hidden metric nor a group is a privacy control. Do not infer a paused or released machine from old samples. Some older fields (subtitle, custom accent and motion) are retained in the input format but are not controls for this visual baseline; use OS reduced motion. Keep custom settings out of release and evidence archives.
+
+## Rollback / removal
+
+1. Keep the previous version and a separate private copy of its display settings. Verify the new extraction alongside it and test **Demo first**, on a different port. Do not repoint the backend or open any new external listener.
+2. For an approved local change, interrupt the old viewer (Ctrl+C), close its private browser profile, then start the verified new source as above. Re-enter only reviewed, non-sensitive settings and use a fresh viewer password. Recheck the mode, unauthenticated rejection in Live, current values, and absence of Demo fallback. If verification fails, stop the new viewer. Do not modify Komari to fix a viewer.
+3. To return, verify the previous archive against its original receipt, start it from its own directory and recheck the same boundaries. No collector migration, database recovery, DNS edit or firewall change is involved. The previous candidate's interface is not proof of visual parity.
+4. To uninstall, stop the owned viewer, verify that its process and local port are closed, clear its browser profile and remove only that reviewed extraction after retaining any needed private settings. No service installation to undo.
+
+For an isolated rehearsal, keep the two downloaded release archives in separate directories and verify both published checksums. Exercise the previous → candidate → previous sequence using Demo on loopback, and confirm the owned process and port close at each step. This is not a production rollback test.
+
+## Bounded observation
+
+```sh
+python3 -B deployment/soak.py --seconds 60 --interval 5 --output ../service-trial.jsonl
+```
+
+The file must not exist. This launches a separate Demo process on a temporary loopback port, checks an immutable asset per interval with no credential, records elapsed time, request latency and Linux process RSS (null if unavailable), and stops at the earlier wall or monotonic deadline. Record the final stop reason, process/port cleanup and sampling gaps. Ctrl+C stops early. A hard host stop may prevent cleanup receipts; absence of the final record is incomplete evidence. Do not schedule a replacement run automatically.
+
+Only on an already permitted sandbox that can provide the entire window, the same command accepts `--seconds 259200 --interval 60 --approved-sandbox`. The flag grants no permission. No external traffic, keepalive, cloud job, lifecycle workaround or automatic restart. **This probes static Demo service availability only.** It cannot certify 72 hours of live ingestion, browser memory, upstream restart, reconnection or historical continuity. Those require a separately authorized isolated synthetic Komari instance and browser observation. Do not combine short runs into a continuous result.

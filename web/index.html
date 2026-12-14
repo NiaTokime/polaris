@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-layout="single">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="SEISAN Polaris · 只读监控">
+  <title>SEISAN Polaris</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="polaris.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/></symbol><symbol id="i-ram" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10v4m5-4v4m5-4v4M7 17v3m5-3v3m5-3v3"/></symbol><symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M6 16l5-5 4 2 6-8"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z"/></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM9 12l2 2 4-4"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol></svg>
+<svg aria-hidden="true">
+  <symbol id="node-star" viewBox="0 0 24 24"><path d="M12 1 14.9 9.1 23 12 14.9 14.9 12 23 9.1 14.9 1 12 9.1 9.1Z" fill="currentColor"/></symbol>
+  <symbol id="identity-orbit-a" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width=".8" opacity=".75"><ellipse cx="16" cy="16" rx="14" ry="6.5" transform="rotate(40 16 16)"/><ellipse cx="16" cy="16" rx="14" ry="6.5" transform="rotate(-40 16 16)"/></g><path d="M16 5Q18 14 27 16Q18 18 16 27Q14 18 5 16Q14 14 16 5Z" fill="currentColor"/></symbol>
+  <symbol id="identity-orbit-b" viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="14" ry="7" transform="rotate(-35 16 16)" stroke="currentColor" fill="none" stroke-width="1" opacity=".8"/><path d="M16 5Q18 14 27 16Q18 18 16 27Q14 18 5 16Q14 14 16 5Z" fill="currentColor"/></symbol>
+  <symbol id="polaris" viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="17" ry="8" transform="rotate(-36 20 20)" fill="none" stroke="currentColor" stroke-width="1.25" opacity=".62"/><path d="M20 3 23.7 16.3 37 20 23.7 23.7 20 37 16.3 23.7 3 20 16.3 16.3Z" fill="currentColor"/><circle cx="33" cy="10" r="1.7" fill="currentColor"/></symbol>
+  <symbol id="polaris-mark" viewBox="0 0 40 40"><use href="#polaris"/></symbol>
+  <symbol id="i-os" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-gpu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="10" cy="12" r="3.4"/><path d="M17 9v6M6 18v3m4-3v3M1 5v14"/></g></symbol>
+  <symbol id="i-vram" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0"/></g></symbol>
+  <symbol id="i-bandwidth" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 7v5M5 16v-4h14v4"/></g></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></symbol>
+  
+  <symbol id="os-ubuntu" viewBox="0 0 24 24"><g fill="none" stroke="#E95420" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M7 9l3 3-3 3m6 0h4"/></g></symbol>
+  <symbol id="os-debian" viewBox="0 0 24 24"><g fill="none" stroke="#A81D33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M7 9l3 3-3 3m6 0h4"/></g></symbol>
+  <symbol id="os-windows" viewBox="0 0 24 24"><g fill="none" stroke="#0078D4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M7 9l3 3-3 3m6 0h4"/></g></symbol>
+  <symbol id="os-linux" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M7 9l3 3-3 3m6 0h4"/></g></symbol>
+
+  
+  <symbol id="elastic-star" viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="18" ry="9" transform="rotate(-38 20 20)" fill="none" stroke="currentColor" stroke-width="1.35" stroke-dasharray="24 10" stroke-linecap="round"/><path d="M20 8 23 17 32 20 23 23 20 32 17 23 8 20 17 17Z" fill="currentColor"/></symbol>
+  <symbol id="fall-1" viewBox="0 0 100 100"><path d="M50 10 58 42 90 50 58 58 50 90 42 58 10 50 42 42Z" stroke="currentColor" stroke-width="3.5" fill="none" stroke-dasharray="46 8"/><circle cx="50" cy="50" r="5" fill="currentColor"/></symbol><symbol id="fall-2" viewBox="0 0 100 100"><path d="M50 10 58 42 90 50 58 58 50 90 42 58 10 50 42 42Z" stroke="currentColor" stroke-width="3.5" fill="none" stroke-dasharray="18 12"/><path d="M50 36 53 47 64 50 53 53 50 64 47 53 36 50 47 47Z" fill="currentColor"/><circle cx="78" cy="73" r="3" fill="currentColor"/></symbol><symbol id="fall-3" viewBox="0 0 100 100"><path d="M50 15 57 42 84 50 57 57 50 84 42 57 15 50 42 42Z" stroke="currentColor" stroke-width="3.5" fill="none" stroke-dasharray="6 10" opacity=".7"/><circle cx="30" cy="16" r="4" fill="currentColor"/><circle cx="85" cy="32" r="4" fill="currentColor"/><circle cx="78" cy="77" r="4" fill="currentColor"/><circle cx="27" cy="79" r="4" fill="currentColor"/><circle cx="12" cy="39" r="4" fill="currentColor"/><circle cx="50" cy="50" r="4" fill="currentColor"/></symbol>
+  <symbol id="fall-4" viewBox="0 0 100 100"><circle cx="30" cy="16" r="3" fill="currentColor" opacity=".6"/><circle cx="85" cy="32" r="3" fill="currentColor" opacity=".6"/><circle cx="78" cy="77" r="3" fill="currentColor" opacity=".6"/><circle cx="27" cy="79" r="3" fill="currentColor" opacity=".6"/><circle cx="12" cy="39" r="3" fill="currentColor" opacity=".6"/><circle cx="50" cy="50" r="3" fill="currentColor" opacity=".6"/></symbol>
+</svg>
+<header class="banner">
+  <div class="top">
+    <svg class="brandmark" aria-hidden="true"><use href="#polaris-mark"/></svg>
+    <div class="brand"><span id="name">SEISAN Polaris</span><small>星体监控</small></div>
+    <div class="tools">
+      <span id="runtime-label" class="demo-label">只读</span>
+      <button id="theme" class="theme" type="button" aria-label="切换浅色主题"><svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-sun"/></svg><span id="theme-label">浅色</span></button>
+    </div>
+  </div>
+</header>
+<main class="shell">
+  <section aria-labelledby="resource-heading">
+    <div class="heading"><h1 id="resource-heading">星体概览</h1><span id="snapshot-state" class="hint">载入中</span></div>
+    <p id="notice" role="alert" hidden></p>
+    <div class="nodes" id="nodes"></div>
+  </section>
+  <footer><span class="foot-left"><svg class="icon"><use href="#i-shield"/></svg>Read-only Telemetry · 仅监控</span><span id="footer-mode">SEISAN Polaris · Astral Dream V1.0-R2</span></footer>
+</main>
+<template id="permanent"><article class="node" data-region="" aria-labelledby="status-name">
+        <div class="node-head">
+          <svg class="star" aria-hidden="true"><use id="node-star-use" href="#node-star"/></svg>
+          <div class="node-name"><h2 id="status-name">星体监控</h2><p><span id="country-flag" hidden></span><span id="node-region" hidden></span></p></div>
+          <span id="status-badge" class="badge unknown" role="status"><span class="dot"></span><span id="status-badge-text">未知</span></span>
+        </div>
+        <div class="node-body">
+          <div class="node-os"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-os"/></svg>OS</span><span class="os-inline"><svg class="os-logo" id="os-logo" aria-hidden="true" hidden><use/></svg><span id="os-inline">—</span></span></div>
+          <div id="hardware" class="hardware-grid" aria-label="配置概览"></div>
+          <div class="resource-metric" data-resource="cpu">
+    <div class="metric-top">
+      <span class="metric-info"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><span class="metric-label">CPU</span><span class="metric-note"></span></span>
+      <strong class="signal" title="待采样"><svg class="lunar-mark" viewBox="0 0 100 100" aria-hidden="true" hidden><path fill="currentColor" fill-rule="evenodd"/></svg><span class="signal-number" aria-hidden="true">—</span><span class="metric-state">待有效采样</span></strong>
+    </div>
+    <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
+  </div>
+          <div class="resource-metric" data-resource="ram">
+    <div class="metric-top">
+      <span class="metric-info"><svg class="icon" aria-hidden="true"><use href="#i-ram"/></svg><span class="metric-label">内存</span><span class="metric-note"></span></span>
+      <strong class="signal" title="待采样"><svg class="lunar-mark" viewBox="0 0 100 100" aria-hidden="true" hidden><path fill="currentColor" fill-rule="evenodd"/></svg><span class="signal-number" aria-hidden="true">—</span><span class="metric-state">待有效采样</span></strong>
+    </div>
+    <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
+  </div>
+          <div class="resource-metric" data-resource="disk">
+    <div class="metric-top">
+      <span class="metric-info"><svg class="icon" aria-hidden="true"><use href="#i-disk"/></svg><span class="metric-label">磁盘</span><span class="metric-note"></span></span>
+      <strong class="signal" title="待采样"><svg class="lunar-mark" viewBox="0 0 100 100" aria-hidden="true" hidden><path fill="currentColor" fill-rule="evenodd"/></svg><span class="signal-number" aria-hidden="true">—</span><span class="metric-state">待有效采样</span></strong>
+    </div>
+    <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
+  </div>
+          <div class="node-rows">
+            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>网络速率</span><span class="net-pair"><span><b class="arrow" title="上行">↑</b><span id="tx-rate-top">—</span></span><span><b class="arrow" title="下行">↓</b><span id="rx-rate-top">—</span></span></span></div>
+            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>累计流量</span><span class="net-pair"><span><b class="arrow" title="累计上行">↑</b><span id="tx-total-top">—</span></span><span><b class="arrow" title="累计下行">↓</b><span id="rx-total-top">—</span></span></span></div>
+            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>本月出站</span><span class="unavailable" title="当前遥测接口未提供月度用量或额度">未提供</span></div>
+            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>运行时间</span><span id="uptime-top">—</span></div>
+          </div>
+        </div>
+        <div class="node-foot"><span id="status-age">尚无本地样本</span><div class="foot-actions"><button id="history-toggle" class="history-toggle" type="button" aria-expanded="false" aria-controls="history"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12h12M4 10l3-3 3 2 4-5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>历史趋势 <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button><button id="node-details-toggle" type="button" aria-expanded="false" aria-controls="node-details"><span>详情</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div></div>
+        <section id="history" class="history-panel" aria-label="资源历史趋势" hidden></section>
+        <div id="node-details" hidden>
+  <section class="details" aria-label="资源详情">
+    <article class="detail"><h2>CPU 与负载</h2><dl><div><dt>CPU</dt><dd id="cpu-detail">—</dd></div><div><dt>Load 1m</dt><dd id="load1">—</dd></div><div><dt>Load 5m / 15m</dt><dd id="load5-15">— / —</dd></div></dl></article>
+    <article class="detail"><h2>内存</h2><dl><div><dt>RAM</dt><dd id="ram-detail">—</dd></div></dl><div class="resource-metric" data-resource="swap">
+    <div class="metric-top">
+      <span class="metric-info"><svg class="icon" aria-hidden="true"><use href="#i-ram"/></svg><span class="metric-label">Swap</span><span class="metric-note"></span></span>
+      <strong class="signal" title="待采样"><svg class="lunar-mark" viewBox="0 0 100 100" aria-hidden="true" hidden><path fill="currentColor" fill-rule="evenodd"/></svg><span class="signal-number" aria-hidden="true">—</span><span class="metric-state">待有效采样</span></strong>
+    </div>
+    <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
+  </div></article>
+    <article class="detail"><h2>网络与运行时间</h2><dl><div><dt>下行速率</dt><dd id="rx-rate">—</dd></div><div><dt>上行速率</dt><dd id="tx-rate">—</dd></div><div><dt>累计下行 / 上行</dt><dd id="traffic-total">— / —</dd></div><div><dt>运行时间</dt><dd id="uptime">—</dd></div></dl></article>
+    <article class="detail"><h2>数据时间</h2><dl><div><dt>最后心跳</dt><dd><time id="heartbeat">—</time></dd></div><div><dt>数据更新</dt><dd id="updated">—</dd></div><div><dt>服务结果</dt><dd id="reachable">未请求</dd></div><div><dt>采集器</dt><dd id="collector">—</dd></div></dl></article>
+  </section>
+  <section class="details extra" aria-label="磁盘、服务与系统详情">
+    <article class="detail"><h2>磁盘</h2><div id="disks" class="service-list">—</div></article>
+    <article class="detail"><h2>服务健康</h2><div id="services" class="service-list">—</div></article>
+    <article class="detail"><h2>状态原因</h2><ul id="reasons"><li>—</li></ul></article>
+    <article class="detail"><h2>系统</h2><dl><div><dt>主机</dt><dd id="hostname">—</dd></div><div><dt>系统</dt><dd id="os">—</dd></div><div><dt>内核 / 架构</dt><dd id="kernel-arch">—</dd></div><div><dt>CPU 型号</dt><dd id="cpu-model">—</dd></div><div><dt>逻辑 / 物理核心</dt><dd id="cpu-topology">—</dd></div></dl></article>
+  </section>
+  </div>
+</article></template>
+<template id="wayfarer"><article class="node wayfarer-card" data-wayfarer="" aria-labelledby="name">
+    <div class="node-head">
+      <svg class="star inactive" aria-hidden="true"><use href="#elastic-star"/></svg>
+      <div class="node-name"><h2 id="name">—</h2><p><span id="country-flag"></span><span id="node-region"></span></p></div>
+      <span class="badge unknown"><span class="dot"></span><span data-field="badge">状态未知</span></span>
+    </div>
+    <div class="node-body">
+      <div class="node-os"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-os"/></svg>OS</span><span class="os-inline"><svg class="os-logo" id="os-logo" aria-hidden="true" hidden><use/></svg><span id="os-inline">—</span></span></div>
+      <div class="hardware-grid" aria-label="配置概览"><div class="hardware-tile"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><strong data-field="vcpu">—</strong><small>vCPU</small></div><div class="hardware-tile"><svg class="icon" aria-hidden="true"><use href="#i-ram"/></svg><strong data-field="ram">—</strong><small>内存</small></div><div class="hardware-tile"><svg class="icon" aria-hidden="true"><use href="#i-disk"/></svg><strong data-field="storage">—</strong><small>存储</small></div><div class="hardware-tile"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><strong data-field="limit">—</strong><small>运行上限</small></div></div>
+      <div class="resource-metric" data-resource="cpu">
+    <div class="metric-top">
+      <span class="metric-info"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><span class="metric-label">CPU</span><span class="metric-note"></span></span>
+      <strong class="signal" title="待采样"><svg class="lunar-mark" viewBox="0 0 100 100" aria-hidden="true" hidden><path fill="currentColor" fill-rule="evenodd"/></svg><span class="signal-number" aria-hidden="true">—</span><span class="metric-state">待有效采样</span></strong>
+    </div>
+    <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
+  </div><div class="resource-metric" data-resource="ram">
+    <div class="metric-top">
+      <span class="metric-info"><svg class="icon" aria-hidden="true"><use href="#i-ram"/></svg><span class="metric-label">内存</span><span class="metric-note"></span></span>
+      <strong class="signal" title="待采样"><svg class="lunar-mark" viewBox="0 0 100 100" aria-hidden="true" hidden><path fill="currentColor" fill-rule="evenodd"/></svg><span class="signal-number" aria-hidden="true">—</span><span class="metric-state">待有效采样</span></strong>
+    </div>
+    <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
+  </div><div class="resource-metric" data-resource="disk">
+    <div class="metric-top">
+      <span class="metric-info"><svg class="icon" aria-hidden="true"><use href="#i-disk"/></svg><span class="metric-label">磁盘</span><span class="metric-note"></span></span>
+      <strong class="signal" title="待采样"><svg class="lunar-mark" viewBox="0 0 100 100" aria-hidden="true" hidden><path fill="currentColor" fill-rule="evenodd"/></svg><span class="signal-number" aria-hidden="true">—</span><span class="metric-state">待有效采样</span></strong>
+    </div>
+    <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
+  </div>
+      <div class="node-rows"><div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>网络速率</span><span class="net-pair"><span><b class="arrow" title="上行">↑</b><span id="tx-rate-top">—</span></span><span><b class="arrow" title="下行">↓</b><span id="rx-rate-top">—</span></span></span></div>
+            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>累计流量</span><span class="net-pair"><span><b class="arrow" title="累计上行">↑</b><span id="tx-total-top">—</span></span><span><b class="arrow" title="累计下行">↓</b><span id="rx-total-top">—</span></span></span></div>
+        <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>生命周期</span><span data-field="uptime">—</span></div>
+        <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>最近冷启动</span><span data-field="cold">—</span></div>
+      </div>
+      <div class="dual-axis"><div class="axis axis-task" data-axis="task">
+    <div class="axis-title"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>任务完成度</span></div>
+    <div class="axis-number empty"><span>未知</span></div>
+    <div class="axis-track empty"><span class="task-fill"></span></div><div class="axis-sub"></div>
+  </div><div class="axis axis-life" data-axis="life">
+    <div class="axis-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>剩余生命</span></div>
+    <div class="axis-number empty"><svg class="fall-mark" role="img" hidden><title></title><use/></svg><span>未知</span></div>
+    <div class="axis-track empty"><span class="life-fill"></span></div><div class="axis-sub"></div>
+  </div></div>
+    </div>
+    <div class="node-foot"><span id="age">采样状态 · 未知</span><div class="foot-actions"><button class="history-toggle" type="button" aria-expanded="false" aria-controls="history"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>历史趋势</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button><button id="details-toggle" type="button" aria-expanded="false" aria-controls="details"><span>详情</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div></div>
+    <section class="history-panel" id="history" aria-label="资源历史趋势" hidden></section>
+    <div class="node-more detail" id="details" hidden><dl><div><dt>产品类型</dt><dd data-detail="product">—</dd></div><div><dt>地域依据</dt><dd data-detail="region">—</dd></div><div><dt>配置来源</dt><dd data-detail="specs">—</dd></div><div><dt>状态依据</dt><dd data-detail="power">—</dd></div><div><dt>最后样本</dt><dd data-detail="sample">—</dd></div><div><dt>尝试状态</dt><dd data-detail="attempt">—</dd></div><div><dt>单次运行上限</dt><dd data-detail="launch">—</dd></div><div><dt>实例释放期限</dt><dd data-detail="release">—</dd></div><div><dt>本次运行期限</dt><dd data-detail="run">—</dd></div><div><dt>执行租约</dt><dd data-detail="lease">—</dd></div><div><dt>空闲自动暂停</dt><dd data-detail="idle">—</dd></div><div><dt>资源授权有效期</dt><dd data-detail="authorization">—</dd></div></dl></div>
+  </article></template>
+</body>
+</html>

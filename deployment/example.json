@@ -1,0 +1,26 @@
+{
+  "mode": "demo",
+  "name": "Night Garden",
+  "subtitle": "A private observatory",
+  "accent": "#91ACDC",
+  "motion": false,
+  "metrics": ["cpu", "ram", "disk", "network", "uptime"],
+  "nodes": {
+    "star-1": {
+      "name": "Vega",
+      "type": "Permanent",
+      "region": "Stockholm",
+      "flag": "SE",
+      "group": "North",
+      "order": 1,
+      "wayfarer": false
+    },
+    "star-3": {
+      "type": "Burst",
+      "group": "North",
+      "order": 2,
+      "wayfarer": true,
+      "status": "paused"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "mode": "demo",
+  "name": "SEISAN Polaris",
+  "subtitle": "Your infrastructure, among the stars.",
+  "accent": "#91ACDC",
+  "motion": true,
+  "metrics": ["cpu", "ram", "disk", "network", "uptime"],
+  "nodes": {}
+}
