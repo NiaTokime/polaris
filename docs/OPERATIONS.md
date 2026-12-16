@@ -20,6 +20,13 @@ Edit only a local working copy of `web/config.json` and reload. Everything in th
 
 Server arguments select mode. Demo keys are `star-1` … `star-50`; Live keys are `node-` followed by the 16 lowercase hex characters already returned by the local projection. Use anonymous labels. Region and flag should be deliberate display choices. Neither a name, a hidden metric nor a group is a privacy control. Do not infer a paused or released machine from old samples. Some older fields (subtitle, custom accent and motion) are retained in the input format but are not controls for this visual baseline; use OS reduced motion. Keep custom settings out of release and evidence archives.
 
+### V0.2 network telemetry, billing periods & mail alerts
+
+- **Latency & packet loss**: Live mode reads Komari's public read-only ping endpoints (`public:getPublicPingTasks`, `public:getPingMetricStats`, `common:getRecords` with `type="ping"`). Missing or stale probes render as `未测得`. Packet loss is only shown for nodes with `packetLoss: true` (or `packet_loss: true` in `--policy`).
+- **Network status colors**: Latency and network rate utilization reuse Polaris's CPU/RAM/disk palette (default / warm yellow / alert red). Rate utilization is computed independently for uplink (`bandwidthUpBps`) and downlink (`bandwidthDownBps`); if no reliable bandwidth ceiling is configured for a direction, only the real-time rate is shown without fabricating saturation.
+- **Billing-period monthly traffic & quota alerts (`--policy`)**: Pass `--policy /path/outside/web/policy.json` in Live mode to bind monthly uplink/downlink counters to an actual billing period (`cycle_day`, `timezone`, optional provider `seed`), persist baselines in a local JSON `state_file`, and send one-shot notification-only alerts (e.g. QQ Mail SMTP SSL on port 465 at 80% quota). Alerts never cap or throttle bandwidth or traffic.
+- **Secrets boundary**: Keep `--policy` and `state_file` outside `web/`. Supply SMTP credentials and recipient addresses only through environment variables (`POLARIS_SMTP_FROM`, `POLARIS_SMTP_USER`, `POLARIS_SMTP_PASSWORD`, `POLARIS_MAIL_TO`), never inside `web/config.json` or repository files. See `deployment/policy.example.json` and `deployment/ascella.policy.example.json`.
+
 ## Rollback / removal
 
 1. Keep the previous version and a separate private copy of its display settings. Verify the new extraction alongside it and test **Demo first**, on a different port. Do not repoint the backend or open any new external listener.

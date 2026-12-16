@@ -63,7 +63,11 @@ class Guest(http.server.BaseHTTPRequestHandler):
             UID: dict(client=UID, online=True, time=now.isoformat(), cpu=0, note=self.server.canary)},
             "public:getClientRecentRecords": [],
             "public:queryMetrics": {"series": [dict(entity_id=UID, metric_key=k,
-                interval_seconds=300, downsample_algorithm="avg", points=[]) for k in serve.METRICS]}}
+                interval_seconds=300, downsample_algorithm="avg", points=[]) for k in serve.METRICS]},
+            "public:getPublicPingTasks": [] if self.server.fault == "no_ping" else [
+                dict(id=1, name=self.server.canary, clients=[UID])],
+            "public:getPingMetricStats": {"stats": [
+                dict(window_start=now.isoformat(), latest_ms=26.5, loss_percent=1.0)]}}
         self.respond([dict(jsonrpc="2.0", id=item["id"], result=samples[item["method"]]) for item in batch])
 
 
@@ -137,13 +141,30 @@ class ReadOnly(unittest.TestCase):
         self.assertIsNone(node["flag"])
         self.assertIsNone(node["cpuName"])
         self.assertEqual(node["cpu"], 0)
+        self.assertEqual(node["latencyMs"], 26.5)
+        self.assertEqual(node["lossPercent"], 1.0)
         self.assertNotIn("ignored", repr(self.upstream.events))
         self.assertEqual([(m, p) for m, p, _, _ in self.upstream.events],
-                         [("GET", "/api/nodes"), ("POST", "/api/rpc2")])
+                         [("GET", "/api/nodes"), ("POST", "/api/rpc2"),
+                          ("POST", "/api/rpc2"), ("POST", "/api/rpc2")])
         for _, _, headers, _ in self.upstream.events:
             self.assertFalse(headers & {"cookie", "authorization", "proxy-authorization"})
+        allowed_methods = {
+            "common:getNodesLatestStatus", "public:getClientRecentRecords", "public:queryMetrics",
+            "public:getPublicPingTasks", "public:getPingMetricStats", "common:getRecords",
+        }
+        all_methods = [op["method"] for m, _, _, body in self.upstream.events if m == "POST" for op in body]
+        self.assertTrue(set(all_methods) <= allowed_methods)
         self.assertEqual([op["method"] for op in self.upstream.events[1][3]], [
             "common:getNodesLatestStatus", "public:getClientRecentRecords", "public:queryMetrics"])
+
+    def test_missing_ping_tasks_yields_unknown_without_error(self):
+        self.upstream.fault = "no_ping"
+        status, data = self.ask()
+        self.assertEqual(status, 200)
+        node = json.loads(data)["nodes"][0]
+        self.assertIsNone(node["latencyMs"])
+        self.assertIsNone(node["lossPercent"])
 
     def test_bad_configuration_refused_silently(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(serve, "WEB", Path(folder)):

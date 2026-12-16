@@ -95,5 +95,41 @@ if (process.argv[2] === '--stdin') {
     assert.equal(points[4].gapBefore,true);assert.equal(points[4].cpu_percent,0);
   });
   test('empty is empty, not synthetic',()=>assert.equal(map({timestamp:now,nodes:[]},live).nodes.length,0));
+  test('V0.2 latency, monthly traffic, packet loss gating, and independent bandwidth utilization', ()=>{
+    const plain = project({latencyMs:28.4, lossPercent:5.0, monthUpload:120e9, monthDownload:240e9});
+    assert.equal(plain.network.latency_ms, 28.4);
+    assert.equal(plain.network.loss_percent, null);
+    assert.equal(plain.network.month_tx_bytes, 120e9);
+    assert.equal(plain.network.month_rx_bytes, 240e9);
+    assert.equal(plain.network.tx_util_percent, null);
+    assert.equal(plain.network.rx_util_percent, null);
+    assert.equal(plain.quota_bytes, null);
+
+    const ascella = project(
+      {latencyMs:142.5, lossPercent:2.5, upload:10500000, download:2000000,
+       monthUpload:740e9, monthDownload:900e9, monthPeriod:'2026-12',
+       quotaMailState:'sent', quotaMailAt:now},
+      {mode:'live', nodes:{[id]:{
+        name:'Ascella', packetLoss:true, quotaBytes:2000000000000, quotaWarnPercent:80,
+        bandwidthUpBps:100000000, latencyWarnMs:80, latencyHighMs:180
+      }}}
+    );
+    assert.equal(ascella.packetLoss, true);
+    assert.equal(ascella.network.loss_percent, 2.5);
+    assert.equal(ascella.network.tx_util_percent, 84);
+    assert.equal(ascella.network.rx_util_percent, null);
+    assert.equal(ascella.quota_bytes, 2000000000000);
+    assert.equal(ascella.quota_mail_state, 'sent');
+    assert.equal(ascella.latency_warn_ms, 80);
+    assert.equal(ascella.latency_high_ms, 180);
+
+    const invalid = project({latencyMs:-5, lossPercent:120, monthUpload:-1, bandwidthUpBps:0, quotaMailState:'forged'},
+      {mode:'live', nodes:{[id]:{packetLoss:true, quotaBytes:2000000000000}}});
+    assert.equal(invalid.network.latency_ms, null);
+    assert.equal(invalid.network.loss_percent, null);
+    assert.equal(invalid.network.month_tx_bytes, null);
+    assert.equal(invalid.network.tx_util_percent, null);
+    assert.equal(invalid.quota_mail_state, '');
+  });
   console.log('ISOLATED PASS',n);
 }

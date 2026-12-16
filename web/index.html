@@ -84,10 +84,18 @@
     <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
   </div>
           <div class="node-rows">
-            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>网络速率</span><span class="net-pair"><span><b class="arrow" title="上行">↑</b><span id="tx-rate-top">—</span></span><span><b class="arrow" title="下行">↓</b><span id="rx-rate-top">—</span></span></span></div>
-            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>累计流量</span><span class="net-pair"><span><b class="arrow" title="累计上行">↑</b><span id="tx-total-top">—</span></span><span><b class="arrow" title="累计下行">↓</b><span id="rx-total-top">—</span></span></span></div>
-            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>本月出站</span><span class="unavailable" title="当前遥测接口未提供月度用量或额度">未提供</span></div>
-            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>运行时间</span><span id="uptime-top">—</span></div>
+            <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>网络速率</span><span class="net-pair"><span class="net-channel" id="tx-rate-wrap"><b class="arrow" title="上行">↑</b><span id="tx-rate-top">—</span></span><span class="net-channel" id="rx-rate-wrap"><b class="arrow" title="下行">↓</b><span id="rx-rate-top">—</span></span></span></div>
+            <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>网络延迟</span><span class="net-quality" id="latency-value" title="探测往返时延 RTT">—</span></div>
+            <div class="node-row" data-metric="network" id="loss-row" hidden><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>丢包率</span><span class="net-quality" id="loss-value" title="探测丢包率；与 TCP 重传率不同">—</span></div>
+            <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>累计流量</span><span class="net-pair"><span><b class="arrow" title="累计上行">↑</b><span id="tx-total-top">—</span></span><span><b class="arrow" title="累计下行">↓</b><span id="rx-total-top">—</span></span></span></div>
+            <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>本月流量</span><span class="net-pair" id="month-traffic-pair" title="计费周期内的上行 / 下行"><span><b class="arrow" title="本月上行">↑</b><span id="tx-month">—</span></span><span><b class="arrow" title="本月下行">↓</b><span id="rx-month">—</span></span></span></div>
+            <div class="node-row" data-metric="uptime"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>运行时间</span><span id="uptime-top">—</span></div>
+          </div>
+          <div id="quota-block" class="quota-block" hidden>
+            <div class="quota-head"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg><span id="quota-title">本月双向额度</span></span><span id="quota-used" class="quota-used">— / —</span></div>
+            <div class="quota-track" id="quota-track" role="meter" aria-label="本月流量额度" aria-valuemin="0" aria-valuemax="100" aria-valuetext="暂无有效样本"><span id="quota-fill"></span><i id="quota-marker" title="预警提醒线"></i></div>
+            <div class="quota-meta"><span id="quota-state" class="quota-state">暂无有效样本</span><span id="quota-threshold">—</span></div>
+            <div class="quota-mail" id="quota-mail" hidden><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span id="quota-notify">通知状态待采样</span></div>
           </div>
         </div>
         <div class="node-foot"><span id="status-age">尚无本地样本</span><div class="foot-actions"><button id="history-toggle" class="history-toggle" type="button" aria-expanded="false" aria-controls="history"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12h12M4 10l3-3 3 2 4-5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>历史趋势 <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button><button id="node-details-toggle" type="button" aria-expanded="false" aria-controls="node-details"><span>详情</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div></div>
@@ -102,7 +110,7 @@
     </div>
     <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
   </div></article>
-    <article class="detail"><h2>网络与运行时间</h2><dl><div><dt>下行速率</dt><dd id="rx-rate">—</dd></div><div><dt>上行速率</dt><dd id="tx-rate">—</dd></div><div><dt>累计下行 / 上行</dt><dd id="traffic-total">— / —</dd></div><div><dt>运行时间</dt><dd id="uptime">—</dd></div></dl></article>
+    <article class="detail"><h2>网络与运行时间</h2><dl><div><dt>下行速率</dt><dd id="rx-rate">—</dd></div><div><dt>上行速率</dt><dd id="tx-rate">—</dd></div><div><dt>网络延迟</dt><dd id="latency-detail">—</dd></div><div id="loss-detail-wrap" hidden><dt>丢包率</dt><dd id="loss-detail">—</dd></div><div><dt>累计下行 / 上行</dt><dd id="traffic-total">— / —</dd></div><div><dt>本月上行 / 下行</dt><dd id="traffic-month">— / —</dd></div><div><dt>运行时间</dt><dd id="uptime">—</dd></div></dl></article>
     <article class="detail"><h2>数据时间</h2><dl><div><dt>最后心跳</dt><dd><time id="heartbeat">—</time></dd></div><div><dt>数据更新</dt><dd id="updated">—</dd></div><div><dt>服务结果</dt><dd id="reachable">未请求</dd></div><div><dt>采集器</dt><dd id="collector">—</dd></div></dl></article>
   </section>
   <section class="details extra" aria-label="磁盘、服务与系统详情">
@@ -141,10 +149,14 @@
     </div>
     <div class="resource-track" aria-hidden="true"><span class="resource-fill"></span></div>
   </div>
-      <div class="node-rows"><div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>网络速率</span><span class="net-pair"><span><b class="arrow" title="上行">↑</b><span id="tx-rate-top">—</span></span><span><b class="arrow" title="下行">↓</b><span id="rx-rate-top">—</span></span></span></div>
-            <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>累计流量</span><span class="net-pair"><span><b class="arrow" title="累计上行">↑</b><span id="tx-total-top">—</span></span><span><b class="arrow" title="累计下行">↓</b><span id="rx-total-top">—</span></span></span></div>
-        <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>生命周期</span><span data-field="uptime">—</span></div>
-        <div class="node-row"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>最近冷启动</span><span data-field="cold">—</span></div>
+      <div class="node-rows">
+        <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>网络速率</span><span class="net-pair"><span class="net-channel" id="tx-rate-wrap"><b class="arrow" title="上行">↑</b><span id="tx-rate-top">—</span></span><span class="net-channel" id="rx-rate-wrap"><b class="arrow" title="下行">↓</b><span id="rx-rate-top">—</span></span></span></div>
+        <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>网络延迟</span><span class="net-quality" id="latency-value" title="探测往返时延 RTT">—</span></div>
+        <div class="node-row" data-metric="network" id="loss-row" hidden><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg>丢包率</span><span class="net-quality" id="loss-value" title="探测丢包率；与 TCP 重传率不同">—</span></div>
+        <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>累计流量</span><span class="net-pair"><span><b class="arrow" title="累计上行">↑</b><span id="tx-total-top">—</span></span><span><b class="arrow" title="累计下行">↓</b><span id="rx-total-top">—</span></span></span></div>
+        <div class="node-row" data-metric="network"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>本月流量</span><span class="net-pair" id="month-traffic-pair" title="计费周期内的上行 / 下行"><span><b class="arrow" title="本月上行">↑</b><span id="tx-month">—</span></span><span><b class="arrow" title="本月下行">↓</b><span id="rx-month">—</span></span></span></div>
+        <div class="node-row" data-metric="uptime"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>生命周期</span><span data-field="uptime">—</span></div>
+        <div class="node-row" data-metric="uptime"><span class="node-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>最近冷启动</span><span data-field="cold">—</span></div>
       </div>
       <div class="dual-axis"><div class="axis axis-task" data-axis="task">
     <div class="axis-title"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>任务完成度</span></div>

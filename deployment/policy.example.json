@@ -1,0 +1,35 @@
+{
+  "state_file": "/var/lib/polaris/state.json",
+  "mail": {
+    "enabled": false,
+    "provider_label": "邮件",
+    "smtp_host": "smtp.example.com",
+    "smtp_port": 465,
+    "from_env": "POLARIS_SMTP_FROM",
+    "user_env": "POLARIS_SMTP_USER",
+    "password_env": "POLARIS_SMTP_PASSWORD",
+    "to_env": "POLARIS_MAIL_TO",
+    "retry_seconds": 300
+  },
+  "nodes": {
+    "node-0000000000000000": {
+      "label": "Example Node",
+      "probe_label": "本地探测",
+      "packet_loss": false,
+      "latency_warn_ms": 100,
+      "latency_high_ms": 200,
+      "bandwidth_up_bps": 100000000,
+      "bandwidth_down_bps": 100000000,
+      "billing": {
+        "cycle_day": 1,
+        "timezone": "UTC"
+      },
+      "quota": {
+        "limit_bytes": 1000000000000,
+        "direction": "both",
+        "warn_percent": 80,
+        "mail_alert": false
+      }
+    }
+  }
+}

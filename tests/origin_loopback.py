@@ -56,8 +56,11 @@ def run(exe):
             check('cpu_exact',[a['cpu']['usage_percent'],b['cpu']['usage_percent']]==[21,42])
             check('capacity_exact',b['memory']['ram']==dict(total_bytes=8<<30,used_bytes=2<<30,used_percent=25)
                   and b['disk']==[dict(total_bytes=32<<30,used_bytes=16<<30,used_percent=50)])
-            check('direction_exact',b['network']==dict(tx_bytes_per_second=23,rx_bytes_per_second=45,
-                tx_bytes_total=1234567890,rx_bytes_total=2147483648))
+            check('direction_exact',
+                  {k: b['network'][k] for k in ('tx_bytes_per_second', 'rx_bytes_per_second',
+                                                'tx_bytes_total', 'rx_bytes_total')}
+                  == dict(tx_bytes_per_second=23, rx_bytes_per_second=45,
+                          tx_bytes_total=1234567890, rx_bytes_total=2147483648))
             check('absent_total_unknown',a['network']['rx_bytes_total'] is None and a['network']['tx_bytes_total'] is None)
             check('uptime_exact',b['uptime_seconds']==1234)
             check('history_last',b['history']['points'][-1]['cpu_percent']==42 and b['history']['points'][-1]['ram_percent']==25)

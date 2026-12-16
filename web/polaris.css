@@ -174,8 +174,10 @@
     .history-panel{padding:12px 15px;border-top:1px solid var(--line);background:var(--surface)}
     .history-panel[hidden]{display:none}
     .history-head{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:12px;font-weight:600;margin-bottom:8px}
+    .history-head-actions{display:flex;align-items:center;gap:6px}
     .history-head select{font-size:11px;font-weight:400}
-    .history-plot svg{display:block;width:100%;height:auto;touch-action:pan-y}
+    .history-latest{font-size:10px;font-weight:500;padding:3px 7px;border:1px solid var(--control);border-radius:6px;background:var(--surface2);color:var(--blue);white-space:nowrap}
+    .history-plot svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
     .history-plot svg:focus-visible{outline:1px solid var(--focus);border-radius:4px}
     .chart-grid path{stroke:var(--line);stroke-width:.75;stroke-dasharray:2 4}
     .chart-grid text,.chart-label text{fill:var(--muted);font-size:9px}
@@ -183,6 +185,7 @@
     .chart-ram{stroke-dasharray:4 2.5}
     .history-summary{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:9px 0}
     .history-stat{background:var(--spec-bg);border-radius:7px;padding:7px 8px;min-width:0}
+    .history-stat[data-dim=true]{opacity:.45}
     .history-stat-head{font-size:10px;font-weight:650;margin-bottom:4px}
     .history-stat-values{display:flex;justify-content:space-between;gap:5px}
     .history-stat-values div{min-width:0}
@@ -191,9 +194,12 @@
     .history-readout{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:6px;align-items:center;border-top:1px solid var(--line);padding:7px 0 2px}
     .history-readout strong{font-size:12px}
     .history-readout time{display:block;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+    .history-readout[data-pinned=true] time{color:var(--blue)}
     .history-readout .date{font-size:10px;color:var(--muted)}
     .history-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:10px;color:var(--muted)}
-    .history-legend span{display:flex;align-items:center;gap:5px}
+    .history-legend span,.history-legend button.legend-toggle{display:inline-flex;align-items:center;gap:5px}
+    .history-legend button.legend-toggle{background:transparent;border:0;padding:2px 4px;margin:-2px -4px;border-radius:4px;color:inherit;font-size:inherit}
+    .history-legend button.legend-toggle[aria-pressed=false]{opacity:.42;text-decoration:line-through}
     .history-legend i{width:12px;height:2px;background:var(--chart-cpu)}
     .history-legend .ram-line{background:repeating-linear-gradient(90deg,var(--chart-ram) 0 4px,transparent 4px 6px)}
     .history-hint{margin-left:auto;font-size:10px}
@@ -208,7 +214,6 @@
     @media(max-width:420px){.foot-actions{gap:7px}.history-panel{padding:10px 12px}.history-legend{gap:8px}}
     @media(max-width:360px){.history-stat{padding:6px}.history-stat-values strong{font-size:12px}.history-readout time{font-size:11px}.history-hint{font-size:9px}}
 
-  
     /* Host unchanged icons under strict CSP, no style attributes. */
     body>svg[aria-hidden=true]{display:none}
     .wayfarer-card .hardware-grid{--spec-count:4}
@@ -217,3 +222,31 @@
     .node-name p span:last-child{min-width:0;overflow-wrap:anywhere}
     .brand{overflow-wrap:anywhere;min-width:0}
     @media(max-width:340px){.node .details{grid-template-columns:1fr}}
+
+    /* V0.2 network telemetry, status color feedback, and monthly quota tokens. */
+    .net-quality,.quota-used{font-variant-numeric:tabular-nums;font-size:12px;text-align:right;white-space:nowrap}
+    .net-quality[data-missing=true],.node-row .net-pair[data-missing=true]{color:var(--muted)}
+    .net-quality[data-level=warning],.net-channel[data-level=warning],.detail dd[data-level=warning]{color:var(--warm);font-weight:600}
+    .net-quality[data-level=high],.net-channel[data-level=high],.detail dd[data-level=high]{color:var(--risk);font-weight:600}
+    .net-channel[data-level=warning] .arrow{color:var(--warm)}
+    .net-channel[data-level=high] .arrow{color:var(--risk)}
+    .quota-block{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+    .quota-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
+    .quota-used{font-weight:650;color:var(--blue)}
+    .quota-track{height:6px;border-radius:10px;background:var(--track);position:relative}
+    .quota-track>span{height:100%;width:0;display:block;border-radius:10px;background:linear-gradient(90deg,var(--blue),var(--moon-end))}
+    .quota-track>i{position:absolute;left:80%;width:1px;height:10px;top:-2px;background:var(--warm);opacity:.9}
+    .quota-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:10px;color:var(--muted)}
+    .quota-block[data-state=warning] .quota-track>span{background:linear-gradient(90deg,var(--blue),var(--warm))}
+    .quota-block[data-state=warning] .quota-used,.quota-block[data-state=warning] .quota-state{color:var(--warm)}
+    .quota-block[data-state=high] .quota-track>span{background:linear-gradient(90deg,var(--warm),var(--risk))}
+    .quota-block[data-state=high] .quota-used,.quota-block[data-state=high] .quota-state{color:var(--risk)}
+    .quota-block[data-state=unknown] .quota-used,.quota-block[data-state=unknown] .quota-state{color:var(--muted)}
+    .quota-block[data-state=unknown] .quota-track{background:repeating-linear-gradient(135deg,var(--track) 0 4px,var(--surface2) 4px 8px)}
+    .quota-mail{display:flex;align-items:center;gap:5px;margin-top:7px;color:var(--muted);font-size:11px}
+    .quota-mail .icon{width:12px;height:12px;color:var(--blue)}
+    .quota-block[data-state=warning] .quota-mail .icon,.quota-block[data-state=warning] .quota-mail{color:var(--warm)}
+    .quota-block[data-state=high] .quota-mail .icon,.quota-block[data-state=high] .quota-mail{color:var(--risk)}
+    .quota-mail[data-mail=sent] .icon,.quota-mail[data-mail=sent]{color:var(--ok)}
+    .quota-mail[data-mail=failed] .icon,.quota-mail[data-mail=failed]{color:var(--risk)}
+    .quota-mail[data-mail=unconfigured] .icon,.quota-mail[data-mail=unconfigured]{color:var(--muted)}
