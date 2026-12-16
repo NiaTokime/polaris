@@ -1,0 +1,16 @@
+[Unit]
+Description=SEISAN Polaris unattended billing counter and quota alert check (local-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/polaris
+EnvironmentFile=-/etc/polaris/mail.env
+ExecStart=/usr/bin/python3 -B /opt/polaris/runtime/serve.py --komari-port 25774 --policy /etc/polaris/policy.json --check-once
+StateDirectory=polaris
+StateDirectoryMode=0750
+UMask=0027
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=30s

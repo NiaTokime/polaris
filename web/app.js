@@ -4,7 +4,10 @@ function originSnapshot(snapshot, config, now = Date.now()) {
   const fail = () => { throw new TypeError("Invalid telemetry projection"); };
   const num = (n, max = Number.MAX_SAFE_INTEGER) =>
     Number.isFinite(n) && n >= 0 && n <= max ? n : null;
-  const positive = n => num(n) || null;
+  const positive = (n, max = Number.MAX_SAFE_INTEGER) => {
+    const v = num(n, max);
+    return v !== null && v > 0 ? v : null;
+  };
   const label = s => typeof s === "string" ? s.slice(0, 256).trim() : "";
   const iso = ms => new Date(ms).toISOString();
   const validTime = t => Number.isSafeInteger(t) && t > 0 && t < 8640000000000000;
@@ -68,6 +71,36 @@ function originSnapshot(snapshot, config, now = Date.now()) {
     const os = label(n.os) || null, cpuName = label(n.cpuName) || null;
     const upload = read(n.upload), download = read(n.download), uptime = read(n.uptime);
     const remainingSeconds = demo && wayfarer ? read(n.remainingSeconds) : null;
+    const isAscella = alias.isAscella === true;
+    const packetLoss = alias.packetLoss === true || isAscella || n.packetLossEnabled === true;
+    const quotaBytes = positive(alias.quotaBytes, 1e16) || positive(n.quotaBytes, 1e16)
+      || (isAscella ? 2000000000000 : null);
+    const quotaWarnPercent = positive(alias.quotaWarnPercent, 100) || positive(n.quotaWarnPercent, 100) || 80;
+    const rawDir = alias.quotaDirection || n.quotaDirection;
+    const quotaDirection = ["both", "tx", "rx"].includes(rawDir) ? rawDir : "both";
+    const bandwidthUpBps = positive(alias.bandwidthUpBps, 1e15) || positive(n.bandwidthUpBps, 1e15);
+    const bandwidthDownBps = positive(alias.bandwidthDownBps, 1e15) || positive(n.bandwidthDownBps, 1e15);
+    const rawWarnMs = positive(alias.latencyWarnMs, 60000) || positive(n.latencyWarnMs, 60000);
+    const rawHighMs = positive(alias.latencyHighMs, 60000) || positive(n.latencyHighMs, 60000);
+    const latencyWarnMs = rawWarnMs && (!rawHighMs || rawWarnMs < rawHighMs) ? rawWarnMs : null;
+    const latencyHighMs = rawHighMs && (!rawWarnMs || rawWarnMs < rawHighMs) ? rawHighMs : null;
+    const rawMailState = typeof n.quotaMailState === "string" ? n.quotaMailState
+      : (demo && typeof n.mailState === "string" ? n.mailState : "");
+    const quotaMailState = ["", "idle", "pending", "sent", "failed", "unconfigured"].includes(rawMailState)
+      ? rawMailState : "";
+    const quotaMailAt = validTime(n.quotaMailAt) ? iso(n.quotaMailAt) : null;
+    const calcUtil = (bytesPerSec, bwBps) => {
+      if (!bwBps || bytesPerSec === null) return null;
+      const raw = Math.min(999, bytesPerSec * 8 / bwBps * 100);
+      const rounded = Math.round(raw * 10) / 10;
+      const crossed = [80, 90, 100].find(t => raw < t && rounded >= t);
+      return crossed === undefined ? rounded : Math.floor(raw * 10) / 10;
+    };
+    const txUtil = calcUtil(upload, bandwidthUpBps);
+    const rxUtil = calcUtil(download, bandwidthDownBps);
+    const latencyMs = read(n.latencyMs, 60000);
+    const monthTx = read(n.monthUpload);
+    const monthRx = read(n.monthDownload);
     return {
       id, name, type, region, flag, wayfarer, group: label(alias.group),
       order: Number.isSafeInteger(alias.order) ? alias.order : index,
@@ -78,8 +111,24 @@ function originSnapshot(snapshot, config, now = Date.now()) {
       sample_age_seconds: updatedAt ? Math.max(0, Math.floor((now - updatedAt) / 1000)) : null,
       cpu: {usage_percent: read(n.cpu, 100)}, memory, disk,
       memoryTotal: memory.ram.total_bytes, diskTotal: disk[0].total_bytes,
-      network: {rx_bytes_per_second: download, tx_bytes_per_second: upload,
-        rx_bytes_total: read(n.downloadTotal) || null, tx_bytes_total: read(n.uploadTotal) || null},
+      network: {
+        rx_bytes_per_second: download, tx_bytes_per_second: upload,
+        rx_bytes_total: read(n.downloadTotal) || null, tx_bytes_total: read(n.uploadTotal) || null,
+        month_tx_bytes: monthTx, month_rx_bytes: monthRx,
+        month_period: current && label(n.monthPeriod) ? label(n.monthPeriod) : null,
+        month_partial: current && n.monthPartial === true,
+        month_measured_at: current && validTime(n.monthMeasuredAt) ? iso(n.monthMeasuredAt) : null,
+        latency_ms: latencyMs,
+        latency_at: current && latencyMs !== null && validTime(n.latencyAt) ? iso(n.latencyAt) : null,
+        loss_percent: packetLoss ? read(n.lossPercent, 100) : null,
+        bandwidth_up_bps: bandwidthUpBps, bandwidth_down_bps: bandwidthDownBps,
+        tx_util_percent: txUtil, rx_util_percent: rxUtil
+      },
+      packetLoss, probeLabel: label(alias.probeLabel) || label(n.probeLabel),
+      mailLabel: label(alias.mailLabel) || label(n.mailLabel) || (isAscella ? "QQ 邮件" : ""),
+      latency_warn_ms: latencyWarnMs, latency_high_ms: latencyHighMs,
+      quota_bytes: quotaBytes, quota_warn_percent: quotaWarnPercent, quota_direction: quotaDirection,
+      quota_mail_state: quotaBytes ? quotaMailState : "", quota_mail_at: quotaBytes ? quotaMailAt : null,
       upload, download, uptime, uptime_seconds: uptime, history: history(n.history)
     };
   });
@@ -209,7 +258,6 @@ function originSnapshot(snapshot, config, now = Date.now()) {
       manualTheme = true;
       try { sessionStorage.setItem(THEME_KEY, choice); } catch {}
     }
-    
   }
   function initialTheme() {
     const queryTheme = new URLSearchParams(location.search).get("theme");
@@ -232,6 +280,22 @@ function originSnapshot(snapshot, config, now = Date.now()) {
     const units = ["B","KiB","MiB","GiB","TiB"]; let n = Number(value); let i = 0;
     while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
     return n.toFixed(i === 0 ? 0 : 1) + " " + units[i];
+  }
+  function fmtMonthly(value) {
+    if (!finite(value)) return "—";
+    const n = Number(value);
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + " TB";
+    if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e11 ? 0 : 1) + " GB";
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + " MB";
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + " KB";
+    return Math.round(n) + " B";
+  }
+  function fmtQuotaSize(value) {
+    if (!finite(value) || Number(value) <= 0) return "—";
+    const n = Number(value);
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + " TB";
+    if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e11 ? 0 : 1) + " GB";
+    return fmtMonthly(n);
   }
   function fmtRate(value) { return finite(value) ? fmtBytes(value) + "/s" : "—"; }
   function fmtBandwidth(value) {
@@ -268,12 +332,41 @@ function originSnapshot(snapshot, config, now = Date.now()) {
   function capacityNote(resource) {
     return resource ? fmtBytes(resource.used_bytes) + " / " + fmtBytes(resource.total_bytes) : "";
   }
+  function latencyFeedback(ms, warnMs, highMs, probeLabel) {
+    const warn = finite(warnMs) && Number(warnMs) > 0 ? Number(warnMs) : 100;
+    const high = finite(highMs) && Number(highMs) > warn ? Number(highMs) : Math.max(200, warn * 2);
+    const prefix = probeLabel ? probeLabel + " · " : "";
+    if (!finite(ms)) return { level: "missing", text: "未测得", title: prefix + "暂无有效往返时延 RTT 样本" };
+    const n = Number(ms);
+    const level = n >= high ? "high" : n >= warn ? "warning" : "normal";
+    const desc = level === "high" ? "延迟严重（≥" + high + " ms）"
+      : level === "warning" ? "延迟较高（≥" + warn + " ms）"
+      : "延迟正常（<" + warn + " ms）";
+    return { level, text: n.toFixed(1) + " ms", title: prefix + desc };
+  }
+  function lossFeedback(pct) {
+    if (!finite(pct)) return { level: "missing", text: "未测得", title: "探测丢包率；暂无有效样本（与 TCP 重传率不同）" };
+    const n = Number(pct);
+    const level = n >= 5 ? "high" : n >= 1 ? "warning" : "normal";
+    const desc = level === "high" ? "丢包严重（≥5%）" : level === "warning" ? "存在丢包（≥1%）" : "丢包正常";
+    return { level, text: fmtPct(n), title: "探测丢包率：" + desc + "（与 TCP 重传率不同）" };
+  }
+  function rateFeedback(bytesPerSec, bandwidthBps, utilPercent, dirLabel) {
+    if (!finite(bytesPerSec)) return { level: "normal", title: dirLabel + "速率暂无有效采样" };
+    if (!finite(bandwidthBps) || Number(bandwidthBps) <= 0 || !finite(utilPercent)) {
+      return { level: "normal", title: dirLabel + "实时速率（未配置可靠带宽上限）" };
+    }
+    const util = Number(utilPercent);
+    const level = util >= 90 ? "high" : util >= 80 ? "warning" : "normal";
+    const desc = level === "high" ? "接近满载" : level === "warning" ? "占用较高" : "正常";
+    return {
+      level,
+      title: dirLabel + "占用 " + util.toFixed(1) + "% · " + desc + "（可用带宽 " + fmtBandwidth(bandwidthBps) + "）"
+    };
+  }
   function renderOs(system, prefix = "") {
     const os = system && typeof system.os === "string" ? system.os : "";
     const arch = system && typeof system.architecture === "string" ? system.architecture : "";
-    
-    
-    
     $(prefix + "os-inline").textContent = [os, arch].filter(Boolean).join(" · ") || "—";
     const brand = /ubuntu/i.test(os) ? "ubuntu"
       : /debian/i.test(os) ? "debian" : /windows/i.test(os) ? "windows" : /linux/i.test(os) ? "linux" : "";
@@ -332,24 +425,34 @@ function originSnapshot(snapshot, config, now = Date.now()) {
     const panel = $(id + "-history");
     const button = card.querySelector(".history-toggle");
     let range = "6";
-    
+    let pinnedAt = null;
+    const visible = { cpu: true, ram: true };
 
     function skeleton() {
       panel.innerHTML = '<div class="history-head"><span>资源变化趋势</span>'
+        + '<div class="history-head-actions">'
+        + '<button type="button" class="history-latest" hidden>回到最新</button>'
         + '<select aria-label="历史时间范围"><option value="1">1 小时</option>'
-        + '<option value="6">6 小时</option>'
-        + '</select></div><p class="history-notice" role="status" hidden></p>'
+        + '<option value="3">3 小时</option><option value="6">6 小时</option>'
+        + '</select></div></div><p class="history-notice" role="status" hidden></p>'
         + '<div class="history-plot" aria-busy="false"></div>';
       const select = panel.querySelector("select");
       select.value = range;
       select.addEventListener("change", () => {
         range = select.value;
+        pinnedAt = null;
+        void load();
+      });
+      panel.querySelector(".history-latest").addEventListener("click", () => {
+        pinnedAt = null;
         void load();
       });
     }
 
     function empty(message) {
       const body = panel.querySelector(".history-plot");
+      const latestBtn = panel.querySelector(".history-latest");
+      if (latestBtn) latestBtn.hidden = true;
       body.innerHTML = '<div class="history-empty" role="status"></div>';
       body.firstElementChild.textContent = message;
     }
@@ -367,6 +470,7 @@ function originSnapshot(snapshot, config, now = Date.now()) {
     function render(data) {
       const body = panel.querySelector(".history-plot");
       const notice = panel.querySelector(".history-notice");
+      const latestBtn = panel.querySelector(".history-latest");
       notice.hidden = data.runUnavailable !== true;
       notice.textContent = notice.hidden ? "" : "最近运行记录暂不可用 · 已显示最近 6 小时";
       const minTime = Date.parse(data.from), maxTime = Date.parse(data.to);
@@ -376,12 +480,14 @@ function originSnapshot(snapshot, config, now = Date.now()) {
         gap: point.gapBefore === true,
         cpu: percentage(point, "cpu"),
         ram: percentage(point, "ram"),
+        ramBytes: finite(point.ram_used_bytes) ? Number(point.ram_used_bytes) : null,
       })).filter((point) => point.at >= minTime && point.at <= maxTime).sort((left, right) => left.at - right.at);
       const lastSample = values.findLast((point) => point.cpu !== null || point.ram !== null);
       if (!lastSample || maxTime <= minTime) {
         empty("暂无历史采样");
         return;
       }
+      if (pinnedAt !== null && (pinnedAt < minTime || pinnedAt > maxTime)) pinnedAt = null;
       const X = 34, W = 354, Y = 126, H = 100;
       const span = maxTime - minTime;
       const x = (at) => X + (at - minTime) / span * W;
@@ -411,7 +517,7 @@ function originSnapshot(snapshot, config, now = Date.now()) {
         let previousAt = null;
         for (const point of values) {
           const value = point[key];
-          const discontinuous = point.gap || (previousAt !== null && point.at - previousAt > interval * 1.5);
+          const discontinuous = point.gap || (previousAt !== null && interval > 0 && point.at - previousAt > interval * 1.5);
           if (value === null || discontinuous) {
             if (run.length) result.push(run);
             run = [];
@@ -437,33 +543,37 @@ function originSnapshot(snapshot, config, now = Date.now()) {
         + '<stop offset=".90" stop-color="var(--chart-risk)"/>'
         + '<stop offset="1" stop-color="var(--chart-risk)"/></linearGradient>').join("");
       const labels = [minTime, minTime + span / 2, maxTime];
-      const peaks = stats.filter((entry) => entry.index >= 0);
+      const activeSeries = series.filter((entry) => visible[entry.key]);
+      const peaks = stats.filter((entry) => entry.index >= 0 && visible[entry.key]);
       const close = peaks.length === 2
         && Math.abs(x(values[peaks[0].index].at) - x(values[peaks[1].index].at)) < 55
         && Math.abs(y(peaks[0].max) - y(peaks[1].max)) < 20;
       body.innerHTML = '<div class="history-summary">' + stats.map((entry) =>
-        '<div class="history-stat"><div class="history-stat-head" data-ink="var(--chart-' + entry.key + ')">' + entry.name + '</div>'
+        '<div class="history-stat" data-series="' + entry.key + '" data-dim="' + String(!visible[entry.key]) + '">'
+        + '<div class="history-stat-head" data-ink="var(--chart-' + entry.key + ')">' + entry.name + '</div>'
         + '<div class="history-stat-values"><div><small>平均</small><strong>' + (entry.count ? pct(entry.avg) : "—") + '</strong></div>'
         + '<div><small>峰值</small><strong data-ink="' + (entry.count ? color(entry.key, entry.max) : "var(--muted)") + '">'
         + (entry.count ? pct(entry.max) : "—") + '</strong></div></div></div>').join("")
         + '</div><div class="history-readout"><div><small>时间 · JST</small><time></time><span class="date"></span></div>'
         + '<div><small data-ink="var(--chart-cpu)">CPU</small><strong data-read="cpu"></strong></div>'
         + '<div><small data-ink="var(--chart-ram)">内存</small><strong data-read="ram"></strong></div></div>'
-        + '<svg viewBox="0 0 400 150" role="img" aria-label="实际资源历史趋势，CPU 实线，内存虚线，缺口未连接"><defs>' + defs + '</defs>'
+        + '<svg viewBox="0 0 400 150" tabindex="0" role="img" aria-label="实际资源历史趋势，CPU 实线，内存虚线，缺口未连接，可使用方向键或滑动查看"><defs>' + defs + '</defs>'
         + '<g class="chart-grid">' + [0, 25, 50, 75, 100].map((level) =>
           '<path d="M' + X + ' ' + y(level) + 'H388"/><text x="0" y="' + (y(level) + 3) + '">' + level + '%</text>').join("") + '</g>'
-        + series.slice().reverse().map((entry) => runs[entry.key].filter((run) => run.length > 1).map((run) =>
+        + activeSeries.slice().reverse().map((entry) => runs[entry.key].filter((run) => run.length > 1).map((run) =>
           '<path d="' + line(run) + ' L' + x(run[run.length - 1].at).toFixed(2) + ' ' + Y + ' L'
           + x(run[0].at).toFixed(2) + ' ' + Y + ' Z" fill="url(#veil-' + id + '-' + entry.key + ')"/>').join("")).join("")
-        + series.map((entry) => runs[entry.key].map((run) => run.length === 1
+        + activeSeries.map((entry) => runs[entry.key].map((run) => run.length === 1
           ? '<circle class="history-point" cx="' + x(run[0].at) + '" cy="' + y(run[0].value) + '" r="2" fill="' + color(entry.key, run[0].value) + '"/>'
           : '<path class="chart-' + entry.key + '" data-stroke="url(#risk-' + id + '-' + entry.key + ')" d="' + line(run) + '"/>').join("")).join("")
-        + peaks.map((entry) => {
+        + peaks.map((entry, idx) => {
           const point = values[entry.index];
-          const label = close ? "" : '<text class="history-peak" x="' + Math.max(48, Math.min(372, x(point.at)))
-            + '" y="' + (y(entry.max) - 8) + '" text-anchor="middle" fill="' + color(entry.key, entry.max) + '">' + pct(entry.max) + '</text>';
-          return '<circle cx="' + x(point.at) + '" cy="' + y(entry.max) + '" r="3" fill="' + color(entry.key, entry.max)
-            + '" class="history-point"/>' + label;
+          const py = y(entry.max);
+          const labelY = close && idx === 1 ? Math.min(122, py + 15) : Math.max(14, py - 8);
+          const peakLabel = '<text class="history-peak" x="' + Math.max(48, Math.min(372, x(point.at)))
+            + '" y="' + labelY + '" text-anchor="middle" fill="' + color(entry.key, entry.max) + '">' + pct(entry.max) + '</text>';
+          return '<circle cx="' + x(point.at) + '" cy="' + py + '" r="3" fill="' + color(entry.key, entry.max)
+            + '" class="history-point"/>' + peakLabel;
         }).join("")
         + '<g class="chart-label">' + labels.map((at, position) => {
           const text = historyDate.format(minTime) !== historyDate.format(maxTime)
@@ -473,19 +583,34 @@ function originSnapshot(snapshot, config, now = Date.now()) {
         + '<circle class="history-point cursor-cpu" r="4"/><circle class="history-point cursor-ram" r="4"/></svg>'
         + '<input type="range" class="history-slider" min="0" max="' + span + '" step="1" aria-label="选择实际时间">'
         + '<div class="history-help cursor-help"></div>'
-        + '<div class="history-legend"><span><i class="cpu-line"></i>CPU</span><span><i class="ram-line"></i>内存</span>'
+        + '<div class="history-legend">'
+        + '<button type="button" class="legend-toggle" data-toggle="cpu" aria-pressed="' + String(visible.cpu) + '"><i class="cpu-line"></i>CPU</button>'
+        + '<button type="button" class="legend-toggle" data-toggle="ram" aria-pressed="' + String(visible.ram) + '"><i class="ram-line"></i>内存</button>'
         + '<span class="history-hint">暖金 / 玫红：≥80% / ≥90%</span></div>';
       const svg = body.querySelector("svg");
-      for (const e of body.querySelectorAll("[data-ink]")) e.style.color=e.dataset.ink;
-      for (const e of body.querySelectorAll("[data-stroke]")) e.style.stroke=e.dataset.stroke;
+      for (const e of body.querySelectorAll("[data-ink]")) e.style.color = e.dataset.ink;
+      for (const e of body.querySelectorAll("[data-stroke]")) e.style.stroke = e.dataset.stroke;
+      const readout = body.querySelector(".history-readout");
       const slider = body.querySelector(".history-slider");
       const time = body.querySelector("time");
       const date = body.querySelector(".date");
       const help = body.querySelector(".cursor-help");
-      const tolerance = Math.min(150_000, interval / 2);
+      const tolerance = Math.min(150_000, Math.max(15_000, interval / 2));
       const keyboardStep = Math.max(1, Math.round(Math.min(60_000, interval || 60_000, span / 60)));
-      function select(target) {
+      let currentAt = pinnedAt ?? lastSample.at;
+
+      function syncPinnedUi() {
+        const isPinned = pinnedAt !== null;
+        readout.dataset.pinned = String(isPinned);
+        if (latestBtn) latestBtn.hidden = !isPinned;
+      }
+
+      function select(target, pin) {
         const at = Math.max(minTime, Math.min(maxTime, Math.round(target)));
+        currentAt = at;
+        if (pin === true) pinnedAt = Math.abs(at - lastSample.at) <= tolerance ? null : at;
+        else if (pin === false) pinnedAt = null;
+        syncPinnedUi();
         slider.value = at - minTime;
         time.textContent = historyTime.format(at);
         time.dateTime = new Date(at).toISOString();
@@ -496,62 +621,96 @@ function originSnapshot(snapshot, config, now = Date.now()) {
           const near = run?.reduce((best, point) => Math.abs(point.at - at) < Math.abs(best.at - at) ? point : best);
           const sample = near && Math.abs(near.at - at) <= tolerance ? near : null;
           const value = sample?.value ?? null;
-          const read = body.querySelector('[data-read="' + entry.key + '"]');
+          const readEl = body.querySelector('[data-read="' + entry.key + '"]');
           const dot = svg.querySelector(".cursor-" + entry.key);
-          read.textContent = value === null ? "—" : pct(value);
-          read.style.color = value === null ? "var(--muted)" : color(entry.key, value);
-          dot.style.display = sample ? "" : "none";
-          if (sample) {
-            samples.push([entry.name, sample.at]);
-            dot.setAttribute("cx", x(sample.at));
-            dot.setAttribute("cy", y(value));
-            dot.setAttribute("fill", color(entry.key, value));
+          if (value === null && entry.key === "ram") {
+            const rawNear = values.reduce((best, point) =>
+              !best || Math.abs(point.at - at) < Math.abs(best.at - at) ? point : best, null);
+            const rawBytes = rawNear && Math.abs(rawNear.at - at) <= tolerance ? rawNear.ramBytes : null;
+            readEl.textContent = rawBytes !== null ? fmtBytes(rawBytes) : "—";
+            readEl.style.color = rawBytes !== null ? "var(--chart-ram)" : "var(--muted)";
+            readEl.title = rawBytes !== null ? "历史内存总容量未知，仅展示实测占用字节数" : "";
+            dot.style.display = "none";
+          } else {
+            readEl.textContent = value === null ? "—" : pct(value);
+            readEl.style.color = value === null ? "var(--muted)" : color(entry.key, value);
+            readEl.title = "";
+            dot.style.display = sample && visible[entry.key] ? "" : "none";
+            if (sample) {
+              samples.push([entry.name, sample.at]);
+              dot.setAttribute("cx", x(sample.at));
+              dot.setAttribute("cy", y(value));
+              dot.setAttribute("fill", color(entry.key, value));
+            }
           }
         }
         svg.querySelector(".history-cursor").setAttribute("d", "M" + x(at) + " 19V126");
-        const stamp = (time) => historyDate.format(time) + " " + sampleTime.format(time);
-        const reading = !samples.length ? "该时刻无采样" : samples.length === 2 && samples[0][1] === samples[1][1]
+        const stamp = (t) => historyDate.format(t) + " " + sampleTime.format(t);
+        const reading = !samples.length ? "该时刻无采样（断采）" : samples.length === 2 && samples[0][1] === samples[1][1]
           ? "资源采样 " + stamp(samples[0][1])
           : samples.map(([name, sampledAt]) => name + " 采样 " + stamp(sampledAt)).join(" · ");
-        help.textContent = reading + " · 横向滑动或拖动游标";
+        help.textContent = reading + (pinnedAt !== null ? " · 已锁定时间点" : " · 悬停预览 / 点击锁定 / 拖动游标");
         slider.setAttribute("aria-valuetext", stamp(at) + " JST，" + reading + "，CPU "
           + body.querySelector('[data-read="cpu"]').textContent + "，内存 " + body.querySelector('[data-read="ram"]').textContent);
       }
-      function pointer(event) {
+
+      function pointerTime(event) {
         const matrix = svg.getScreenCTM();
-        if (!matrix) return;
+        if (!matrix) return null;
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-        select(minTime + Math.max(0, Math.min(W, point.x - X)) / W * span);
+        return minTime + Math.max(0, Math.min(W, point.x - X)) / W * span;
       }
+
       svg.addEventListener("pointerdown", (event) => {
-        pointer(event);
+        const t = pointerTime(event);
+        if (t === null) return;
+        select(t, true);
         if (event.pointerType !== "mouse") svg.setPointerCapture(event.pointerId);
       });
       svg.addEventListener("pointermove", (event) => {
-        if (event.pointerType === "mouse" || svg.hasPointerCapture(event.pointerId)) pointer(event);
+        if (event.pointerType === "mouse") {
+          const t = pointerTime(event);
+          if (t !== null) select(t);
+        } else if (svg.hasPointerCapture(event.pointerId)) {
+          const t = pointerTime(event);
+          if (t !== null) select(t, true);
+        }
       });
-      slider.addEventListener("input", () => select(minTime + Number(slider.value)));
-      slider.addEventListener("keydown", (event) => {
-        const at = minTime + Number(slider.value);
+      svg.addEventListener("pointerleave", (event) => {
+        if (event.pointerType === "mouse") select(pinnedAt ?? lastSample.at);
+      });
+      function onKeyStep(event) {
+        if (event.key === "Home") { event.preventDefault(); select(minTime, true); return; }
+        if (event.key === "End") { event.preventDefault(); select(lastSample.at, false); return; }
         const direction = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
         if (!direction) return;
         event.preventDefault();
-        select(at + direction * keyboardStep);
-      });
-      select(lastSample.at);
+        select(currentAt + direction * keyboardStep, true);
+      }
+      svg.addEventListener("keydown", onKeyStep);
+      slider.addEventListener("input", () => select(minTime + Number(slider.value), true));
+      slider.addEventListener("keydown", onKeyStep);
+      for (const toggle of body.querySelectorAll(".legend-toggle")) {
+        toggle.addEventListener("click", () => {
+          const key = toggle.dataset.toggle;
+          const other = key === "cpu" ? "ram" : "cpu";
+          if (visible[key] && !visible[other]) return;
+          visible[key] = !visible[key];
+          render(data);
+        });
+      }
+      select(currentAt);
     }
-
 
     function load() {
       const data = read();
       if (!data || !data.points.length) return empty("暂无历史采样");
-      const from = Math.max(Date.parse(data.from),Date.parse(data.to)-Number(range)*3600000);
-      render({...data,from:new Date(from).toISOString()});
+      const from = Math.max(Date.parse(data.from), Date.parse(data.to) - Number(range) * 3600000);
+      render({ ...data, from: new Date(from).toISOString() });
     }
     function close() {
-      
-      
       panel.hidden = true;
+      pinnedAt = null;
       panel.replaceChildren();
       button.setAttribute("aria-expanded", "false");
     }
@@ -573,7 +732,6 @@ function originSnapshot(snapshot, config, now = Date.now()) {
     return "vps";
   }
   function renderHardware(snapshot, grid) {
-
     const system = snapshot && snapshot.system && typeof snapshot.system === "object" ? snapshot.system : null;
     const ram = snapshot && snapshot.memory && snapshot.memory.ram;
     const disk = snapshot.disk[0];
@@ -657,8 +815,6 @@ function originSnapshot(snapshot, config, now = Date.now()) {
     } else {
       specs = [cpuSpec, ramSpec, { ...diskSpec, label: "磁盘容量" }];
     }
-    const key = JSON.stringify(specs);
-
 
     grid.style.setProperty("--spec-count", String(specs.length));
     grid.replaceChildren(...specs.map((spec) => {
@@ -679,6 +835,7 @@ async function get(path) {
 
 // Projection-only host. Local per-card IDs never contain upstream identifiers.
 const labels = {online:'在线',offline:'离线',stale:'数据过期',unknown:'未知',degraded:'异常',paused:'已暂停',released:'已释放',stopped:'已关机'};
+const quotaDirectionTitles = {both:'本月双向额度',tx:'本月上行额度',rx:'本月下行额度'};
 const cards = new Map();
 let nextCard = 0;
 function mount(wayfarer) {
@@ -704,7 +861,41 @@ function mount(wayfarer) {
   metric('ram').hidden=!enabled.has('ram');
   metric('disk').hidden=!enabled.has('disk');
   for(const row of card.querySelectorAll('.node-rows .node-row')) {
-    row.hidden = !enabled.has(row.querySelector('[href="#i-clock"]')?'uptime':'network');
+    if (row.id === prefix + 'loss-row') continue;
+    row.hidden = !enabled.has(row.dataset.metric || 'network');
+  }
+  function renderQuotaMail(n, known) {
+    const mailRow = at('quota-mail');
+    const mailText = at('quota-notify');
+    const provider = n.mailLabel || '邮件';
+    const state = n.quota_mail_state;
+    if (!state && !n.mailLabel) {
+      mailRow.hidden = true;
+      return;
+    }
+    mailRow.hidden = false;
+    mailRow.dataset.mail = state || 'unknown';
+    const suffix = demo ? '（示例）' : '';
+    const sentTime = n.quota_mail_at ? ' · ' + fmtTimeShort(n.quota_mail_at) : '';
+    if (state === 'sent') {
+      mailText.textContent = provider + '提醒 · 已提交发送' + sentTime + suffix;
+      mailRow.title = '已获 SMTP 服务器接收确认（仅预警通知，未限制网速或流量）';
+    } else if (state === 'pending') {
+      mailText.textContent = provider + '提醒 · 待发送' + suffix;
+      mailRow.title = '已达预警线，正在提交邮件提醒（仅预警通知，未限制网速或流量）';
+    } else if (state === 'failed') {
+      mailText.textContent = provider + '提醒 · 发送失败（将重试）' + suffix;
+      mailRow.title = '最近一次 SMTP 提交失败，将在冷却期后自动重试';
+    } else if (state === 'unconfigured') {
+      mailText.textContent = provider + '提醒 · 未配置发件通道';
+      mailRow.title = '已达预警线，但当前未配置 SMTP 发件环境变量';
+    } else if (state === 'idle' || known) {
+      mailText.textContent = provider + '提醒 · 未触发';
+      mailRow.title = '达到预警线时发送邮件提醒，不限制网速或流量';
+    } else {
+      mailText.textContent = provider + '提醒 · 状态未知';
+      mailRow.title = '尚无有效月度用量样本，无法判断提醒状态';
+    }
   }
   function render(n) {
     const status = Object.hasOwn(labels,n.status) ? n.status : 'unknown';
@@ -727,9 +918,75 @@ function mount(wayfarer) {
     renderOs(n.system,prefix);
     const atTime = fmtTimeShort(n.updatedAt);
     write(wayfarer?'age':'status-age',n.updatedAt && atTime?'采样 · '+atTime:'暂无样本');
-    for (const channel of ['tx','rx']) {
+    const txFb = rateFeedback(live ? net.tx_bytes_per_second : null, net.bandwidth_up_bps, net.tx_util_percent, '上行');
+    const rxFb = rateFeedback(live ? net.rx_bytes_per_second : null, net.bandwidth_down_bps, net.rx_util_percent, '下行');
+    for (const [channel, fb] of [['tx', txFb], ['rx', rxFb]]) {
       write(channel+'-rate-top', live?fmtRate(net[channel+'_bytes_per_second']):'—');
+      const wrap = at(channel+'-rate-wrap');
+      wrap.dataset.level = live ? fb.level : 'normal';
+      wrap.title = fb.title;
       write(channel+'-total-top',fmtBytes(net[channel+'_bytes_total']));
+    }
+    const latFb = latencyFeedback(live ? net.latency_ms : null, n.latency_warn_ms, n.latency_high_ms, n.probeLabel);
+    const latEl = at('latency-value');
+    latEl.textContent = latFb.text;
+    latEl.dataset.missing = String(latFb.level === 'missing');
+    latEl.dataset.level = latFb.level;
+    latEl.title = latFb.title;
+
+    const lossRow = at('loss-row');
+    const showLoss = enabled.has('network') && n.packetLoss === true;
+    lossRow.hidden = !showLoss;
+    const lossFb = lossFeedback(live ? net.loss_percent : null);
+    if (showLoss) {
+      const lossEl = at('loss-value');
+      lossEl.textContent = lossFb.text;
+      lossEl.dataset.missing = String(lossFb.level === 'missing');
+      lossEl.dataset.level = lossFb.level;
+      lossEl.title = lossFb.title;
+    }
+
+    const monthKnown = live && finite(net.month_tx_bytes) && finite(net.month_rx_bytes);
+    write('tx-month', live ? fmtMonthly(net.month_tx_bytes) : '—');
+    write('rx-month', live ? fmtMonthly(net.month_rx_bytes) : '—');
+    const monthPair = at('month-traffic-pair');
+    monthPair.dataset.missing = String(!monthKnown);
+    monthPair.title = monthKnown
+      ? (net.month_period ? '计费周期 ' + net.month_period : '计费周期') + (net.month_partial ? ' · 仅含已观测增量' : ' · 按计费周期统计')
+      : '暂无本计费周期统计基线';
+
+    if(!wayfarer){
+      const block = at('quota-block');
+      const hasQuota = enabled.has('network') && finite(n.quota_bytes) && Number(n.quota_bytes) > 0;
+      block.hidden = !hasQuota;
+      if(hasQuota){
+        const dir = n.quota_direction || 'both';
+        const limit = Number(n.quota_bytes);
+        const warnPct = finite(n.quota_warn_percent) ? Number(n.quota_warn_percent) : 80;
+        const used = !live ? null
+          : dir === 'tx' ? (finite(net.month_tx_bytes) ? Number(net.month_tx_bytes) : null)
+          : dir === 'rx' ? (finite(net.month_rx_bytes) ? Number(net.month_rx_bytes) : null)
+          : (monthKnown ? Number(net.month_tx_bytes) + Number(net.month_rx_bytes) : null);
+        const known = used !== null;
+        const pct = known ? used / limit * 100 : null;
+        const state = !known ? 'unknown' : pct >= 95 ? 'high' : pct >= warnPct ? 'warning' : 'normal';
+        block.dataset.state = state;
+        write('quota-title', quotaDirectionTitles[dir] || '本月流量额度');
+        write('quota-used', (known ? fmtQuotaSize(used) : '—') + ' / ' + fmtQuotaSize(limit));
+        const partialTag = net.month_partial ? '（部分时段）' : '';
+        write('quota-state', !known ? '暂无有效用量'
+          : state === 'high' ? fmtPct(pct) + ' · 接近额度上限' + partialTag
+          : state === 'warning' ? fmtPct(pct) + ' · 已达提醒线' + partialTag
+          : fmtPct(pct) + ' 已使用' + partialTag);
+        write('quota-threshold', warnPct + '% · ' + fmtQuotaSize(limit * warnPct / 100) + ' 提醒');
+        at('quota-fill').style.width = (known ? Math.min(100, pct) : 0) + '%';
+        at('quota-marker').style.left = Math.max(0, Math.min(100, warnPct)) + '%';
+        const track = at('quota-track');
+        if(known) track.setAttribute('aria-valuenow', String(Math.min(100, pct)));
+        else track.removeAttribute('aria-valuenow');
+        track.setAttribute('aria-valuetext', known ? fmtPct(pct) : '暂无有效样本');
+        renderQuotaMail(n, known);
+      }
     }
     updateResourceMetric(metric('cpu'),n.cpu.usage_percent,availability,'');
     for(const [key,obj] of [['ram',ram],['disk',disk]]) {
@@ -758,8 +1015,29 @@ function mount(wayfarer) {
       write('cpu-detail',live?fmtPct(n.cpu.usage_percent):'—');
       write('ram-detail',live?capacityNote(ram):'—');
       write('rx-rate',live?fmtRate(net.rx_bytes_per_second):'—');
+      at('rx-rate').dataset.level = live ? rxFb.level : 'normal';
+      at('rx-rate').title = rxFb.title;
       write('tx-rate',live?fmtRate(net.tx_bytes_per_second):'—');
+      at('tx-rate').dataset.level = live ? txFb.level : 'normal';
+      at('tx-rate').title = txFb.title;
+      write('latency-detail', latFb.text);
+      at('latency-detail').dataset.level = latFb.level;
+      at('latency-detail').title = latFb.title;
+      at('loss-detail-wrap').hidden = !showLoss;
+      if (showLoss) {
+        write('loss-detail', lossFb.text);
+        at('loss-detail').dataset.level = lossFb.level;
+        at('loss-detail').title = lossFb.title;
+      }
       write('traffic-total',fmtBytes(net.rx_bytes_total)+' / '+fmtBytes(net.tx_bytes_total));
+      const monthDetailEl = at('traffic-month');
+      if (monthKnown) {
+        monthDetailEl.textContent = fmtMonthly(net.month_tx_bytes) + ' / ' + fmtMonthly(net.month_rx_bytes);
+        monthDetailEl.title = monthPair.title;
+      } else {
+        monthDetailEl.textContent = '不可用';
+        monthDetailEl.title = '暂无本计费周期统计基线';
+      }
       write('uptime',live?fmtDuration(n.uptime_seconds):'—');
       write('updated',fmtTime(n.updatedAt));
       write('reachable',demo?'Demo':'只读快照');

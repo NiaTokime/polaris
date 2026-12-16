@@ -43,15 +43,16 @@ def render():
 <label for="example">Offline demo · synthetic only · </label>
 <select id="example" style="min-height:44px;font-size:1rem">
 <option value="1">1 node</option><option value="5">5 nodes</option><option value="6">6 · lifecycle</option>
-<option value="20">20 nodes</option><option value="50">50 nodes</option>
+<option value="warning">80% quota &amp; alerts</option><option value="20">20 nodes</option><option value="50">50 nodes</option>
 <option value="edge">Stale / missing</option><option value="0">Empty</option>
 </select></footer>"""
     logic = """
-$('example').value=params.get('case')==='edge'?'edge':params.get('count')||'5';
+$('example').value=params.get('scene')==='warning'?'warning':params.get('case')==='edge'?'edge':params.get('count')||'5';
 $('example').addEventListener('change', async event => {
   const value = event.target.value;
-  params.set('count', value === 'edge' ? '5' : value);
+  params.set('count', (value === 'edge' || value === 'warning') ? '5' : value);
   params.set('case', value === 'edge' ? 'edge' : '');
+  params.set('scene', value === 'warning' ? 'warning' : '');
 
   await refresh();
   window.scrollTo(0,0);

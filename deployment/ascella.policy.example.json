@@ -1,0 +1,38 @@
+{
+  "state_file": "/var/lib/polaris/ascella-state.json",
+  "mail": {
+    "enabled": true,
+    "provider_label": "QQ 邮件",
+    "smtp_host": "smtp.qq.com",
+    "smtp_port": 465,
+    "from_env": "POLARIS_SMTP_FROM",
+    "user_env": "POLARIS_SMTP_USER",
+    "password_env": "POLARIS_SMTP_PASSWORD",
+    "to_env": "POLARIS_MAIL_TO",
+    "retry_seconds": 300
+  },
+  "nodes": {
+    "node-0000000000000000": {
+      "label": "彼方 Ascella",
+      "probe_label": "东京探测",
+      "packet_loss": true,
+      "latency_warn_ms": 80,
+      "latency_high_ms": 180,
+      "billing": {
+        "cycle_day": 1,
+        "timezone": "UTC",
+        "seed": {
+          "period": "2026-12",
+          "tx_bytes": 0,
+          "rx_bytes": 0
+        }
+      },
+      "quota": {
+        "limit_bytes": 2000000000000,
+        "direction": "both",
+        "warn_percent": 80,
+        "mail_alert": true
+      }
+    }
+  }
+}

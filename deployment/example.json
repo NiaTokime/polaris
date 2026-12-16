@@ -13,7 +13,15 @@
       "flag": "SE",
       "group": "North",
       "order": 1,
-      "wayfarer": false
+      "wayfarer": false,
+      "packetLoss": true,
+      "quotaBytes": 2000000000000,
+      "quotaWarnPercent": 80,
+      "quotaDirection": "both",
+      "bandwidthUpBps": 100000000,
+      "bandwidthDownBps": 100000000,
+      "latencyWarnMs": 100,
+      "latencyHighMs": 200
     },
     "star-3": {
       "type": "Burst",
