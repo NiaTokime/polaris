@@ -336,6 +336,115 @@ class V02TelemetryAndPolicy(unittest.TestCase):
                 self.assertEqual(out6["quotaMailState"], "sent")
                 self.assertEqual(len(sent_events), 1)
 
+    def test_check_once_unattended_160tb_and_cross_process_dedup(self):
+        import os, tempfile, pathlib
+        nid = "node-" + hashlib.sha256(UID.encode()).hexdigest()[:16]
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = pathlib.Path(tmp) / "state.json"
+            policy_path = pathlib.Path(tmp) / "policy.json"
+            policy_path.write_text(json.dumps({
+                "state_file": str(state_path),
+                "mail": {
+                    "enabled": True,
+                    "provider_label": "QQ 邮件",
+                    "smtp_host": "smtp.qq.com",
+                    "smtp_port": 465,
+                    "from_env": "TEST_POLARIS_FROM",
+                    "user_env": "TEST_POLARIS_USER",
+                    "password_env": "TEST_POLARIS_PASS",
+                    "to_env": "TEST_POLARIS_TO",
+                    "retry_seconds": 300,
+                },
+                "nodes": {
+                    nid: {
+                        "label": "Ascella",
+                        "packet_loss": True,
+                        "billing": {
+                            "cycle_day": 1,
+                            "timezone": "UTC",
+                            "seed": {"period": "2025-01", "tx_bytes": 799_000_000_000, "rx_bytes": 800_000_000_000},
+                        },
+                        "quota": {"limit_bytes": 2_000_000_000_000, "direction": "both",
+                                  "warn_percent": 80, "mail_alert": True},
+                    }
+                },
+            }), encoding="utf-8")
+            policy = serve.load_policy(policy_path)
+            sent_events = []
+
+            def fake_mailer(env, subject, body):
+                sent_events.append((env["host"], subject, body))
+
+            # Stale instance started BEFORE mail was sent (simulates dashboard + timer overlap)
+            stale_rt = serve.PolicyRuntime(policy, mailer=fake_mailer, sync_mail=True)
+
+            env_patch = {
+                "TEST_POLARIS_FROM": "sender@example.invalid",
+                "TEST_POLARIS_USER": "sender@example.invalid",
+                "TEST_POLARIS_PASS": "not-a-real-secret",
+                "TEST_POLARIS_TO": "receiver@example.invalid",
+            }
+            tx_counter = {"v": 10_000_000_000}
+
+            def fake_snapshot(port, cache, rt):
+                item = {"id": nid, "status": "online", "updatedAt": NOW,
+                        "uploadTotal": tx_counter["v"], "downloadTotal": 10_000_000_000}
+                return {"timestamp": NOW, "nodes": [rt.update_node(item, NOW)]}
+
+            with mock.patch.dict(os.environ, env_patch, clear=False), mock.patch("serve.snapshot", side_effect=fake_snapshot):
+                # 1.599 TB (below 1.60 TB threshold) -> idle, 0 emails
+                s1 = serve.check_once(12345, policy, mailer=fake_mailer)
+                self.assertEqual(s1["nodes"][0]["quotaMailState"], "idle")
+                self.assertEqual(len(sent_events), 0)
+
+                # +1 GB -> exact 1.600 TB (80.0%) -> synchronous SMTP send, 1 email
+                tx_counter["v"] += 1_000_000_000
+                s2 = serve.check_once(12345, policy, mailer=fake_mailer)
+                self.assertEqual(s2["nodes"][0]["quotaMailState"], "sent")
+                self.assertEqual(len(sent_events), 1)
+
+                # Subsequent timer runs at 1.65 TB -> deduplicated, still 1 email
+                tx_counter["v"] += 50_000_000_000
+                s3 = serve.check_once(12345, policy, mailer=fake_mailer)
+                self.assertEqual(s3["nodes"][0]["quotaMailState"], "sent")
+                self.assertEqual(len(sent_events), 1)
+
+                # Overlapping stale PolicyRuntime merges persisted receipt -> 0 duplicate email
+                item = {"id": nid, "status": "online", "updatedAt": NOW + 5000,
+                        "uploadTotal": tx_counter["v"], "downloadTotal": 10_000_000_000}
+                stale_rt.update_node(item, NOW + 5000)
+                self.assertEqual(item["quotaMailState"], "sent")
+                self.assertEqual(len(sent_events), 1)
+
+    def test_background_poller_runs_without_browser(self):
+        polled = threading.Event()
+
+        def fake_snap(port, cache, rt):
+            polled.set()
+            return {"timestamp": NOW, "nodes": []}
+
+        pw = secrets.token_hex(20)
+        policy = {"state_file": None, "mail": {"enabled": False}, "nodes": {}}
+        with mock.patch("serve.snapshot", side_effect=fake_snap):
+            with serve.Dashboard(0, 12345, pw, policy=policy, poll_interval=0.05) as srv:
+                self.assertTrue(polled.wait(timeout=2))
+            self.assertFalse(srv._poller.is_alive())
+
+    def test_probe_icmp_windows_dns_failure_is_unknown(self):
+        fake_proc = mock.Mock(returncode=1, stdout="Ping request could not find host invalid.test.")
+        with mock.patch("serve.platform.system", return_value="Windows"), \
+             mock.patch("serve.subprocess.run", return_value=fake_proc):
+            self.assertEqual(serve.probe_icmp("invalid.test", count=4), (None, None, None))
+
+    def test_password_file_boundary(self):
+        import tempfile, pathlib
+        with tempfile.TemporaryDirectory() as tmp:
+            ok = pathlib.Path(tmp) / "pw.txt"
+            ok.write_text("a" * 20 + "\n", encoding="ascii")
+            self.assertEqual(serve.read_password_file(ok), "a" * 20)
+        with self.assertRaises(ValueError):
+            serve.read_password_file(serve.WEB / "config.json")
+
 
 if __name__ == "__main__":
     unittest.main()

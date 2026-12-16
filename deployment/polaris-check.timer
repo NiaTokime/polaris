@@ -1,0 +1,12 @@
+[Unit]
+Description=Run SEISAN Polaris unattended quota alert check every 5 minutes
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=5min
+AccuracySec=15s
+Persistent=false
+Unit=polaris-check.service
+
+[Install]
+WantedBy=timers.target

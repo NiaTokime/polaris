@@ -1,0 +1,21 @@
+[Unit]
+Description=SEISAN Polaris local-only read-only dashboard (127.0.0.1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/polaris
+EnvironmentFile=-/etc/polaris/mail.env
+Environment=POLARIS_PASSWORD_FILE=/etc/polaris/viewer.password
+ExecStart=/usr/bin/python3 -B /opt/polaris/runtime/serve.py --port 8731 --komari-port 25774 --policy /etc/polaris/policy.json --poll-interval 60
+Restart=on-failure
+RestartSec=5s
+StateDirectory=polaris
+StateDirectoryMode=0750
+UMask=0027
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -131,5 +131,20 @@ if (process.argv[2] === '--stdin') {
     assert.equal(invalid.network.tx_util_percent, null);
     assert.equal(invalid.quota_mail_state, '');
   });
+  test('bandwidth rate utilization boundary discipline and zero/unbounded safety', ()=>{
+    const cfg = {mode:'live', nodes:{[id]:{bandwidthUpBps:100000000, bandwidthDownBps:100000000}}};
+    // 79.96% must NOT round up to 80.0% warning; 89.96% must NOT round up to 90.0% high
+    const b1 = project({upload:9995000, download:11245000}, cfg);
+    assert.equal(b1.network.tx_util_percent, 79.9);
+    assert.equal(b1.network.rx_util_percent, 89.9);
+    // Exact thresholds 80.0% and 90.0%
+    const b2 = project({upload:10000000, download:11250000}, cfg);
+    assert.equal(b2.network.tx_util_percent, 80);
+    assert.equal(b2.network.rx_util_percent, 90);
+    // Zero rate is valid 0%, unbounded direction stays null
+    const b3 = project({upload:0, download:5000000}, {mode:'live', nodes:{[id]:{bandwidthUpBps:100000000}}});
+    assert.equal(b3.network.tx_util_percent, 0);
+    assert.equal(b3.network.rx_util_percent, null);
+  });
   console.log('ISOLATED PASS',n);
 }

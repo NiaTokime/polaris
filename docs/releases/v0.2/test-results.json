@@ -1,0 +1,64 @@
+{
+  "release": "v0.2.0",
+  "branch": "feat/polaris-v0.2",
+  "scope": "SEISAN Polaris V0.2 network telemetry, unattended quota alerts, status colors, and history UX",
+  "privacy_scrubbed": true,
+  "production_deployed": false,
+  "checks": [
+    {
+      "name": "deployment/smoke.py",
+      "level": "ISOLATED PASS",
+      "summary": "5 verified assets, source path status 404, export overwrite refused, clean child teardown"
+    },
+    {
+      "name": "deployment/export_offline.py",
+      "level": "ISOLATED PASS",
+      "summary": "Single-file offline HTML generated with strict sha256 CSP and zero network references"
+    },
+    {
+      "name": "tests/test_dawn_security.py",
+      "level": "ISOLATED PASS",
+      "passed": 13,
+      "total": 13,
+      "summary": "Read-only guest RPC boundary, canary non-leakage, missing ping graceful unknown, stale/outage isolation"
+    },
+    {
+      "name": "runtime/test_serve.py",
+      "level": "ISOLATED PASS",
+      "passed": 25,
+      "total": 25,
+      "summary": "V0.2 config validation, billing cycles, ping parsers, unattended --check-once 1.60 TB alert, cross-process deduplication, background poller without browser, Windows ICMP DNS-failure unknown, password file guard"
+    },
+    {
+      "name": "tests/origin_contract.mjs",
+      "level": "ISOLATED PASS",
+      "passed": 10,
+      "total": 10,
+      "summary": "Projection contract including V0.2 latency, loss gating, monthly counters, bandwidth boundary precision (79.96%/89.96%), and unbounded rate null safety"
+    },
+    {
+      "name": "syntax-and-examples",
+      "level": "ISOLATED PASS",
+      "summary": "web/app.js ESM check, web/demo.js ESM check, deployment/example.json, deployment/policy.example.json, deployment/ascella.policy.example.json, deployment/open-polaris.ps1 AST parse"
+    },
+    {
+      "name": "browser-ui-verification",
+      "level": "REAL PASS",
+      "environment": "local loopback demo (http://127.0.0.1)",
+      "scenarios": [
+        "desktop-dark-1280x900-normal-history-details",
+        "desktop-light-1280x900-warning-80pct",
+        "mobile-dark-390x844-warning-80pct-history",
+        "mobile-light-390x844-missing-stale"
+      ],
+      "console_errors": 0,
+      "csp_errors": 0,
+      "horizontal_overflow": 0
+    },
+    {
+      "name": "production-komari-and-qq-smtp",
+      "level": "NOT VERIFIED",
+      "summary": "Production rollout intentionally deferred per task instruction"
+    }
+  ]
+}

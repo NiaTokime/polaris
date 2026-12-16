@@ -18,8 +18,10 @@ import smtplib
 import ssl
 import statistics
 import subprocess
+import sys
 import threading
 import time
+import webbrowser
 
 WEB = pathlib.Path(__file__).resolve().parents[1] / "web"
 FILES = {"index.html": "text/html", "config.json": "application/json",
@@ -465,7 +467,7 @@ def parse_archive(result, ids, now):
     return {uid: [records[t] for t in sorted(records)] for uid, records in rows.items()}
 
 
-def parse_ping_metric_stats(result, now, max_age_ms=900_000):
+def parse_ping_metric_stats(result, now, max_age_ms=300_000):
     """Parse Komari public:getPingMetricStats payload into (latency_ms, loss_percent, measured_at)."""
     if not isinstance(result, dict):
         return None, None, None
@@ -501,7 +503,7 @@ def parse_ping_metric_stats(result, now, max_age_ms=900_000):
     return chosen if chosen else (None, None, None)
 
 
-def parse_ping_records(result, task_id, now, max_age_ms=900_000):
+def parse_ping_records(result, task_id, now, max_age_ms=300_000):
     """Parse Komari common:getRecords(type='ping') payload into (latency_ms, loss_percent, measured_at)."""
     if not isinstance(result, dict):
         return None, None, None
@@ -571,7 +573,10 @@ def probe_icmp(target, count=4):
         return None, None, None
     replies = [float(x) for x in re.findall(r"(?:time|时间)[=<]\s*([0-9.]+)\s*ms", out, re.I)]
     sent = count
-    if not is_windows and f"{count} packets transmitted" not in out:
+    if is_windows:
+        if not re.search(rf"(?:Sent|已发送)\s*=\s*{count}\b", out, re.I):
+            return None, None, None
+    elif f"{count} packets transmitted" not in out:
         return None, None, None
     now_ms = int(time.time() * 1000)
     latency = round(statistics.median(replies), 2) if replies else None
@@ -642,16 +647,30 @@ def fetch_komari_ping(port, ids, policy_nodes, now):
 class PolicyRuntime:
     """Manages billing-period monthly counters and verified SMTP quota alerts (no throttling)."""
 
-    def __init__(self, policy, mailer=None, prober=None):
+    def __init__(self, policy, mailer=None, prober=None, sync_mail=False):
         self.policy = policy or {"state_file": None, "mail": {"enabled": False}, "nodes": {}}
         self.state_file = self.policy.get("state_file")
         self.mail_cfg = self.policy.get("mail", {"enabled": False})
         self.nodes = self.policy.get("nodes", {})
         self.mailer = mailer or self._send_smtp
         self.prober = prober or probe_icmp
+        self.sync_mail = bool(sync_mail)
         self.lock = threading.Lock()
         self.in_flight = set()
         self.state = self._load_state()
+
+    def _merge_persisted_mail_receipts(self):
+        """Reload persisted SMTP acceptance receipts to prevent cross-process duplicate mail."""
+        if not self.state_file:
+            return
+        disk = self._load_state()
+        disk_mail = disk.get("mail")
+        if not isinstance(disk_mail, dict):
+            return
+        cur_mail = self.state.setdefault("mail", {})
+        for k, v in disk_mail.items():
+            if isinstance(v, dict) and v.get("status") == "accepted":
+                cur_mail[k] = v
 
     def _load_state(self):
         if not self.state_file:
@@ -669,6 +688,7 @@ class PolicyRuntime:
     def _save_state(self):
         if not self.state_file:
             return
+        self._merge_persisted_mail_receipts()
         try:
             self.state_file.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.state_file.with_name(f".{self.state_file.name}.tmp.{os.getpid()}")
@@ -837,6 +857,7 @@ class PolicyRuntime:
         event_key = f"{nid}:{period}"
         reached = used * 100 >= limit_bytes * warn_pct
         with self.lock:
+            self._merge_persisted_mail_receipts()
             rec = self.state.setdefault("mail", {}).get(event_key)
             if isinstance(rec, dict) and rec.get("status") == "accepted":
                 return "sent", rec.get("accepted_at")
@@ -867,6 +888,13 @@ class PolicyRuntime:
             f"{partial_note}"
             "本次仅作流量预警通知，未对网络速度或流量进行任何限制。\n"
         )
+        if self.sync_mail:
+            self._deliver_async(event_key, period, env, subject, body)
+            with self.lock:
+                settled = self.state.get("mail", {}).get(event_key, {})
+                if settled.get("status") == "accepted":
+                    return "sent", settled.get("accepted_at")
+                return "failed", settled.get("last_attempt_at")
         threading.Thread(
             target=self._deliver_async,
             args=(event_key, period, env, subject, body),
@@ -963,10 +991,45 @@ def snapshot(port, cache=None, policy_runtime=None):
     return dict(timestamp=now, nodes=output)
 
 
+def check_once(komari_port, policy, mailer=None, prober=None):
+    """One-shot unattended telemetry & quota check for systemd timers or cron (no HTTP server)."""
+    rt = PolicyRuntime(policy, mailer=mailer, prober=prober, sync_mail=True)
+    snap = snapshot(komari_port, {}, rt)
+    return {
+        "timestamp": snap["timestamp"],
+        "nodes": [
+            {
+                "id": n["id"],
+                "status": n["status"],
+                "latencyMs": n.get("latencyMs"),
+                "lossPercent": n.get("lossPercent"),
+                "monthPeriod": n.get("monthPeriod"),
+                "monthUpload": n.get("monthUpload"),
+                "monthDownload": n.get("monthDownload"),
+                "monthPartial": n.get("monthPartial", False),
+                "quotaBytes": n.get("quotaBytes"),
+                "quotaMailState": n.get("quotaMailState", ""),
+                "quotaMailAt": n.get("quotaMailAt"),
+            }
+            for n in snap["nodes"]
+        ],
+    }
+
+
+def read_password_file(path):
+    p = pathlib.Path(path).resolve()
+    if p.is_symlink() or not p.is_file() or _inside_dir(p, WEB):
+        raise ValueError("password file must be a regular file outside web/")
+    raw = p.read_bytes()
+    if len(raw) > 512:
+        raise ValueError("password file too large")
+    return raw.decode("ascii").strip()
+
+
 class Dashboard(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port, upstream=None, password=None, policy=None):
+    def __init__(self, port, upstream=None, password=None, policy=None, poll_interval=0):
         self.upstream = upstream
         self.lock = threading.Lock()
         self.history_cache = {}
@@ -974,6 +1037,8 @@ class Dashboard(http.server.ThreadingHTTPServer):
         self.slots = threading.BoundedSemaphore(16)
         self.next_sample = 0
         self.cached = None
+        self._stop_poll = threading.Event()
+        self._poller = None
         if upstream:
             if not password or not re.fullmatch("[!-~]{16,256}", password):
                 raise ValueError("set an independent 16–256 character printable ASCII password (no spaces)")
@@ -981,6 +1046,21 @@ class Dashboard(http.server.ThreadingHTTPServer):
             self.digest = hashlib.sha256(header).digest()
         super().__init__((HOST, port), Handler)
         self.origin = f"http://{HOST}:{self.server_port}"
+        if upstream and self.policy_runtime and poll_interval and poll_interval > 0:
+            self._poller = threading.Thread(target=self._poll_loop, args=(poll_interval,), daemon=True)
+            self._poller.start()
+
+    def _poll_loop(self, interval):
+        while not self._stop_poll.is_set():
+            self.sample()
+            if self._stop_poll.wait(interval):
+                break
+
+    def server_close(self):
+        self._stop_poll.set()
+        if self._poller and self._poller.is_alive():
+            self._poller.join(timeout=2)
+        super().server_close()
 
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
@@ -1086,9 +1166,16 @@ def main():
     parser.add_argument("--port", type=int, default=8731)
     parser.add_argument("--komari-port", type=int)
     parser.add_argument("--policy", help="optional private policy JSON outside web/ for billing, quota & alerts")
+    parser.add_argument("--check-once", action="store_true",
+                        help="run one unattended Komari/quota check for systemd timer or cron and exit")
+    parser.add_argument("--poll-interval", type=int, default=None,
+                        help="background unattended poll interval in seconds when --policy is set (default 60; 0 disables)")
+    parser.add_argument("--open", action="store_true", help="open the local Polaris URL in the default browser")
     args = parser.parse_args()
     if any(not (1024 <= p <= 65535) for p in (args.port, args.komari_port) if p is not None) or args.port == args.komari_port:
         parser.error("use distinct local ports 1024–65535")
+    if args.poll_interval is not None and not 0 <= args.poll_interval <= 86400:
+        parser.error("--poll-interval must be 0–86400 seconds")
     policy = None
     if args.policy:
         if not args.komari_port:
@@ -1097,12 +1184,35 @@ def main():
             policy = load_policy(args.policy)
         except (OSError, ValueError) as exc:
             parser.error(f"invalid policy: {exc}")
+    if args.check_once:
+        if not args.komari_port or not policy:
+            parser.error("--check-once requires both --komari-port and --policy")
+        try:
+            summary = check_once(args.komari_port, policy)
+        except (ValueError, OSError, http.client.HTTPException, KeyError, TypeError) as exc:
+            print(json.dumps({"ok": False, "error": type(exc).__name__}), file=sys.stderr)
+            raise SystemExit(1)
+        print(json.dumps({"ok": True, **summary}, ensure_ascii=False))
+        return
     pwd = None
     if args.komari_port:
-        pwd = os.environ.pop("POLARIS_PASSWORD", "") or getpass.getpass("Local SEISAN Polaris password: ")
-    with Dashboard(args.port, args.komari_port, pwd, policy=policy) as server:
+        pwd_file = os.environ.pop("POLARIS_PASSWORD_FILE", "").strip()
+        if pwd_file:
+            try:
+                pwd = read_password_file(pwd_file)
+            except (OSError, ValueError, UnicodeDecodeError) as exc:
+                parser.error(f"invalid POLARIS_PASSWORD_FILE: {exc}")
+        else:
+            pwd = os.environ.pop("POLARIS_PASSWORD", "") or getpass.getpass("Local SEISAN Polaris password: ")
+    poll_interval = args.poll_interval if args.poll_interval is not None else (60 if policy else 0)
+    with Dashboard(args.port, args.komari_port, pwd, policy=policy, poll_interval=poll_interval) as server:
         del pwd
         print(server.origin, "Komari" if server.upstream else "Demo", flush=True)
+        if args.open:
+            try:
+                webbrowser.open(server.origin + "/")
+            except Exception:
+                pass
         try:
             server.serve_forever()
         except KeyboardInterrupt:

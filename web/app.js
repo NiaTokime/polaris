@@ -89,10 +89,15 @@ function originSnapshot(snapshot, config, now = Date.now()) {
     const quotaMailState = ["", "idle", "pending", "sent", "failed", "unconfigured"].includes(rawMailState)
       ? rawMailState : "";
     const quotaMailAt = validTime(n.quotaMailAt) ? iso(n.quotaMailAt) : null;
-    const txUtil = bandwidthUpBps && upload !== null
-      ? Math.min(999, Math.round(upload * 8 / bandwidthUpBps * 1000) / 10) : null;
-    const rxUtil = bandwidthDownBps && download !== null
-      ? Math.min(999, Math.round(download * 8 / bandwidthDownBps * 1000) / 10) : null;
+    const calcUtil = (bytesPerSec, bwBps) => {
+      if (!bwBps || bytesPerSec === null) return null;
+      const raw = Math.min(999, bytesPerSec * 8 / bwBps * 100);
+      const rounded = Math.round(raw * 10) / 10;
+      const crossed = [80, 90, 100].find(t => raw < t && rounded >= t);
+      return crossed === undefined ? rounded : Math.floor(raw * 10) / 10;
+    };
+    const txUtil = calcUtil(upload, bandwidthUpBps);
+    const rxUtil = calcUtil(download, bandwidthDownBps);
     const latencyMs = read(n.latencyMs, 60000);
     const monthTx = read(n.monthUpload);
     const monthRx = read(n.monthDownload);
@@ -624,10 +629,12 @@ function originSnapshot(snapshot, config, now = Date.now()) {
             const rawBytes = rawNear && Math.abs(rawNear.at - at) <= tolerance ? rawNear.ramBytes : null;
             readEl.textContent = rawBytes !== null ? fmtBytes(rawBytes) : "—";
             readEl.style.color = rawBytes !== null ? "var(--chart-ram)" : "var(--muted)";
+            readEl.title = rawBytes !== null ? "历史内存总容量未知，仅展示实测占用字节数" : "";
             dot.style.display = "none";
           } else {
             readEl.textContent = value === null ? "—" : pct(value);
             readEl.style.color = value === null ? "var(--muted)" : color(entry.key, value);
+            readEl.title = "";
             dot.style.display = sample && visible[entry.key] ? "" : "none";
             if (sample) {
               samples.push([entry.name, sample.at]);
@@ -966,10 +973,11 @@ function mount(wayfarer) {
         block.dataset.state = state;
         write('quota-title', quotaDirectionTitles[dir] || '本月流量额度');
         write('quota-used', (known ? fmtQuotaSize(used) : '—') + ' / ' + fmtQuotaSize(limit));
+        const partialTag = net.month_partial ? '（部分时段）' : '';
         write('quota-state', !known ? '暂无有效用量'
-          : state === 'high' ? fmtPct(pct) + ' · 接近额度上限'
-          : state === 'warning' ? fmtPct(pct) + ' · 已达提醒线'
-          : fmtPct(pct) + ' 已使用');
+          : state === 'high' ? fmtPct(pct) + ' · 接近额度上限' + partialTag
+          : state === 'warning' ? fmtPct(pct) + ' · 已达提醒线' + partialTag
+          : fmtPct(pct) + ' 已使用' + partialTag);
         write('quota-threshold', warnPct + '% · ' + fmtQuotaSize(limit * warnPct / 100) + ' 提醒');
         at('quota-fill').style.width = (known ? Math.min(100, pct) : 0) + '%';
         at('quota-marker').style.left = Math.max(0, Math.min(100, warnPct)) + '%';
@@ -1022,7 +1030,14 @@ function mount(wayfarer) {
         at('loss-detail').title = lossFb.title;
       }
       write('traffic-total',fmtBytes(net.rx_bytes_total)+' / '+fmtBytes(net.tx_bytes_total));
-      write('traffic-month', (live ? fmtMonthly(net.month_tx_bytes) : '—') + ' / ' + (live ? fmtMonthly(net.month_rx_bytes) : '—'));
+      const monthDetailEl = at('traffic-month');
+      if (monthKnown) {
+        monthDetailEl.textContent = fmtMonthly(net.month_tx_bytes) + ' / ' + fmtMonthly(net.month_rx_bytes);
+        monthDetailEl.title = monthPair.title;
+      } else {
+        monthDetailEl.textContent = '不可用';
+        monthDetailEl.title = '暂无本计费周期统计基线';
+      }
       write('uptime',live?fmtDuration(n.uptime_seconds):'—');
       write('updated',fmtTime(n.updatedAt));
       write('reachable',demo?'Demo':'只读快照');
